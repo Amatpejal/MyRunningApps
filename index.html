@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Strava AI Coach</title>
+<meta name="description" content="AI running coach powered by your Strava data and Google Gemini.">
+<meta name="theme-color" content="#0b0f19">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI Coach">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root { --bg:#0b0f19; --card:#111827; --border:#1e293b; --orange:#FC4C02; }
+  html, body { background: var(--bg); color: #e5e7eb; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; padding-bottom: calc(env(safe-area-inset-bottom) + 2rem); }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; padding:.5rem .75rem; border-radius:10px; font-weight:600; font-size:.85rem; border:1px solid #334155; background:#0f172a; color:#e2e8f0; transition:.15s; cursor:pointer; white-space:nowrap; line-height:1.2; }
+  .btn:hover { border-color:#64748b; background:#1e293b; }
+  .btn:disabled { opacity:.55; cursor:not-allowed; }
+  .btn-primary { background:var(--orange); border-color:var(--orange); color:#fff; }
+  .btn-primary:hover { background:#e04400; border-color:#e04400; }
+  .btn-on { background:rgba(16,185,129,.15); border-color:rgba(16,185,129,.6); color:#6ee7b7; }
+  .btn-on:hover { background:rgba(16,185,129,.25); border-color:#10b981; }
+  .btn-danger { color:#fca5a5; border-color:rgba(239,68,68,.4); }
+  .btn-danger:hover { background:rgba(239,68,68,.12); border-color:#ef4444; }
+  .input { width:100%; background:#0b1220; border:1px solid #334155; border-radius:10px; padding:.55rem .75rem; color:#f1f5f9; font-size:16px; }
+  .input::placeholder { color:#475569; }
+  .input:focus { outline:none; border-color:var(--orange); box-shadow:0 0 0 3px rgba(252,76,2,.2); }
+  select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>"); background-repeat:no-repeat; background-position:right .6rem center; padding-right:2rem; }
+  .label { display:block; font-size:.7rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.05em; margin-bottom:.3rem; }
+  .badge { display:inline-flex; align-items:center; padding:.1rem .5rem; border-radius:999px; font-size:.7rem; font-weight:700; border:1px solid transparent; white-space:nowrap; }
+  .b-emerald { background:rgba(16,185,129,.12); color:#6ee7b7; border-color:rgba(16,185,129,.35); }
+  .b-cyan { background:rgba(6,182,212,.12); color:#67e8f9; border-color:rgba(6,182,212,.35); }
+  .b-orange { background:rgba(252,76,2,.12); color:#fdba74; border-color:rgba(252,76,2,.4); }
+  .b-amber { background:rgba(245,158,11,.12); color:#fcd34d; border-color:rgba(245,158,11,.35); }
+  .b-rose { background:rgba(244,63,94,.12); color:#fda4af; border-color:rgba(244,63,94,.35); }
+  .b-slate { background:rgba(100,116,139,.15); color:#cbd5e1; border-color:rgba(100,116,139,.35); }
+  .tab-btn { padding:.7rem .9rem; font-size:.85rem; font-weight:600; color:#94a3b8; border-bottom:2px solid transparent; white-space:nowrap; display:inline-flex; align-items:center; gap:.4rem; cursor:pointer; background:transparent; }
+  .tab-btn:hover { color:#e2e8f0; }
+  .tab-btn.active { color:var(--orange); border-bottom-color:var(--orange); }
+  .cb { appearance:none; width:22px; height:22px; border:2px solid #475569; border-radius:7px; background:#0b1220; display:inline-grid; place-content:center; cursor:pointer; flex-shrink:0; transition:.15s; }
+  .cb::after { content:""; width:11px; height:6px; border-left:2.5px solid #fff; border-bottom:2.5px solid #fff; transform:rotate(-45deg) scale(0); margin-top:-2px; transition:.12s; }
+  .cb:checked { background:var(--orange); border-color:var(--orange); }
+  .cb:checked::after { transform:rotate(-45deg) scale(1); }
+  .spinner { width:18px; height:18px; border:2px solid rgba(255,255,255,.25); border-top-color:#fff; border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
+  .spinner-lg { width:34px; height:34px; border-width:3px; border-color:rgba(252,76,2,.25); border-top-color:var(--orange); }
+  .spin { animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes pop { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .toast { animation:pop .2s ease-out; }
+  details > summary { cursor:pointer; list-style:none; }
+  details > summary::-webkit-details-marker { display:none; }
+  details[open] .chev { transform:rotate(180deg); }
+  th[data-sort] { cursor:pointer; user-select:none; }
+  th[data-sort]:hover { color:#e2e8f0; }
+  .zone-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  a.link { color:#fb923c; text-decoration:underline; text-underline-offset:2px; word-break:break-all; }
+  code.k { background:#0b1220; border:1px solid #334155; border-radius:6px; padding:.05rem .35rem; font-size:.78rem; color:#fdba74; word-break:break-all; }
+  .btn.seg.active { background:rgba(252,76,2,.15); border-color:#FC4C02; color:#fdba74; }
+  .checker { background-color:#1f2937; background-image:linear-gradient(45deg,#2b3648 25%,transparent 25%),linear-gradient(-45deg,#2b3648 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#2b3648 75%),linear-gradient(-45deg,transparent 75%,#2b3648 75%); background-size:20px 20px; background-position:0 0,0 10px,10px -10px,-10px 0; }
+  .btn.seg { flex-direction:column; gap:.1rem; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- ================= HEADER ================= -->
+<header class="sticky top-0 z-40 border-b border-slate-800 bg-[#0b0f19]/90 backdrop-blur" style="padding-top:env(safe-area-inset-top)">
+  <div class="max-w-6xl mx-auto px-3 sm:px-4">
+    <div class="flex items-center justify-between gap-2 h-14">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[#FC4C02] flex items-center justify-center shrink-0"><i data-lucide="activity" class="w-5 h-5 text-white"></i></div>
+        <h1 class="font-extrabold leading-tight truncate text-[15px] sm:text-lg">Strava <span class="text-[#FC4C02]">AI Coach</span></h1>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="demoBtn" class="btn" title="Toggle Demo Mode" aria-label="Toggle Demo Mode"><i data-lucide="flask-conical" class="w-4 h-4"></i><span id="demoLabel" class="hidden sm:inline">Demo</span></button>
+        <button id="syncBtn" class="btn btn-primary" title="Sync Strava" aria-label="Sync Strava"><span id="syncIcon" class="inline-flex"><i data-lucide="refresh-cw" class="w-4 h-4"></i></span><span class="hidden sm:inline">Sync</span></button>
+        <button id="settingsBtn" class="btn" title="Settings" aria-label="Settings"><i data-lucide="settings" class="w-4 h-4"></i><span class="hidden sm:inline">Settings</span></button>
+        <button id="installBtn" class="btn" title="Install App" aria-label="Install App"><i data-lucide="download" class="w-4 h-4"></i><span class="hidden sm:inline">Install</span></button>
+      </div>
+    </div>
+    <nav id="tabs" class="flex gap-1 overflow-x-auto no-scrollbar -mx-1 px-1" role="tablist">
+      <button class="tab-btn" data-tab="dashboard" role="tab"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>Dashboard</button>
+      <button class="tab-btn" data-tab="coach" role="tab"><i data-lucide="bot" class="w-4 h-4"></i>AI Coach</button>
+      <button class="tab-btn" data-tab="plan" role="tab"><i data-lucide="calendar-check" class="w-4 h-4"></i>Training Plan</button>
+      <button class="tab-btn" data-tab="activities" role="tab"><i data-lucide="list" class="w-4 h-4"></i>Activities</button>
+    </nav>
+  </div>
+</header>
+
+<div id="demoBanner" class="hidden bg-emerald-500/10 border-b border-emerald-500/30">
+  <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-3 text-sm">
+    <div class="flex items-center gap-2 text-emerald-300 min-w-0"><i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i><span><b>Demo Mode</b> — showing sample data, not your Strava runs.</span></div>
+    <button id="exitDemoBtn" class="btn btn-on !py-1 shrink-0"><i data-lucide="x" class="w-3.5 h-3.5"></i>Exit demo</button>
+  </div>
+</div>
+
+<main class="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+
+  <!-- ================= DASHBOARD ================= -->
+  <section id="tab-dashboard" class="tab-panel space-y-4">
+    <div id="dashStatus" class="flex flex-wrap items-center gap-2 text-xs text-slate-400"></div>
+
+    <div id="dashEmpty" class="card p-6 sm:p-10 text-center hidden">
+      <div class="mx-auto w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mb-3"><i data-lucide="footprints" class="w-6 h-6 text-[#FC4C02]"></i></div>
+      <h2 class="text-lg font-bold">No runs yet</h2>
+      <p class="text-sm text-slate-400 mt-1 max-w-md mx-auto">Load six weeks of sample data to explore the app, or connect your Strava account in Settings.</p>
+      <div class="mt-4 flex flex-wrap justify-center gap-2">
+        <button class="btn btn-primary" data-action="demo-on"><i data-lucide="flask-conical" class="w-4 h-4"></i>Load Demo Data</button>
+        <button class="btn" data-action="open-settings"><i data-lucide="settings" class="w-4 h-4"></i>Connect Strava</button>
+      </div>
+    </div>
+
+    <div id="dashContent" class="space-y-4 hidden">
+      <div id="kpis" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+      <div class="card p-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="font-bold">Weekly Mileage &amp; Elevation</h2>
+          <span id="chartRange" class="text-xs text-slate-400"></span>
+        </div>
+        <div class="relative h-64 sm:h-72"><canvas id="weeklyChart"></canvas></div>
+        <p id="chartFallback" class="hidden text-sm text-amber-300 mt-2">Chart.js could not be loaded (offline?). Reconnect and reload to see the chart.</p>
+      </div>
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-bold">Recent runs</h2>
+          <button class="text-xs text-[#FC4C02] font-semibold" data-tab-link="activities">View all →</button>
+        </div>
+        <div id="recentRuns" class="divide-y divide-slate-800"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= AI COACH ================= -->
+  <section id="tab-coach" class="tab-panel hidden space-y-4">
+    <div class="grid lg:grid-cols-5 gap-4 items-start">
+      <form id="targetForm" class="card p-4 lg:col-span-2 space-y-3" autocomplete="off">
+        <div class="flex items-center gap-2"><i data-lucide="flag" class="w-4 h-4 text-[#FC4C02]"></i><h2 class="font-bold">Race Target</h2></div>
+        <div>
+          <label class="label" for="raceType">Race distance / type</label>
+          <select id="raceType" class="input">
+            <option>5K</option><option>10K</option><option>Half Marathon</option><option>Marathon</option><option>30K Trail</option><option>50K Trail Ultra</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="finishTime">Target finish time</label>
+            <input id="finishTime" class="input" type="text" inputmode="numeric" placeholder="e.g. 1:45:00">
+          </div>
+          <div>
+            <label class="label" for="raceDate">Race date</label>
+            <input id="raceDate" class="input" type="date">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="label" for="trainDays">Training days / week</label>
+            <select id="trainDays" class="input"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
+          </div>
+          <div>
+            <label class="label" for="terrain">Terrain</label>
+            <select id="terrain" class="input"><option>Road</option><option>Trail</option><option>Mixed</option></select>
+          </div>
+        </div>
+        <div>
+          <label class="label" for="notes">Notes / injuries (optional)</label>
+          <textarea id="notes" rows="3" class="input" placeholder="e.g. mild achilles tightness, can't run Mondays, no track access…"></textarea>
+        </div>
+        <button type="submit" id="genBtn" class="btn btn-primary w-full !py-3 text-sm"><i data-lucide="sparkles" class="w-4 h-4"></i><span>Generate Training Plan</span></button>
+        <p id="genHint" class="text-xs text-slate-500"></p>
+      </form>
+
+      <div class="lg:col-span-3 space-y-4 min-w-0">
+        <div id="coachError" class="hidden card !border-red-500/40 p-4"></div>
+        <div id="coachProfile" class="card p-4"></div>
+        <div id="coachResults"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TRAINING PLAN ================= -->
+  <section id="tab-plan" class="tab-panel hidden space-y-4">
+    <div id="planEmpty" class="card p-6 sm:p-10 text-center hidden">
+      <div class="mx-auto w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mb-3"><i data-lucide="calendar-check" class="w-6 h-6 text-[#FC4C02]"></i></div>
+      <h2 class="text-lg font-bold">No training plan yet</h2>
+      <p class="text-sm text-slate-400 mt-1 max-w-md mx-auto">Fill in your race target on the AI Coach tab and generate a plan. It will show up here with trackable workouts.</p>
+      <button class="btn btn-primary mt-4" data-tab-link="coach"><i data-lucide="bot" class="w-4 h-4"></i>Go to AI Coach</button>
+    </div>
+    <div id="planContent" class="hidden space-y-4">
+      <div class="card p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="planTitle" class="font-bold text-base sm:text-lg"></h2>
+            <p id="planSub" class="text-xs text-slate-400 mt-0.5"></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn" data-action="export-md"><i data-lucide="file-text" class="w-4 h-4"></i>.md</button>
+            <button class="btn" data-action="export-json"><i data-lucide="file-json" class="w-4 h-4"></i>.json</button>
+            <button class="btn" data-action="copy-md"><i data-lucide="copy" class="w-4 h-4"></i>Copy MD</button>
+            <button class="btn" data-action="copy-json"><i data-lucide="copy" class="w-4 h-4"></i>Copy JSON</button>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1"><span class="text-slate-400 font-semibold">Overall progress</span><span id="planOverallText" class="font-bold text-emerald-300"></span></div>
+          <div class="h-2.5 bg-slate-800 rounded-full overflow-hidden"><div id="planOverallBar" class="h-full bg-gradient-to-r from-[#FC4C02] to-emerald-400 transition-all" style="width:0%"></div></div>
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button class="btn !py-1 !text-xs" data-action="expand-all">Expand all</button>
+          <button class="btn !py-1 !text-xs" data-action="collapse-all">Collapse all</button>
+          <button class="btn btn-danger !py-1 !text-xs ml-auto" data-action="reset-checks">Reset checkboxes</button>
+          <button class="btn btn-danger !py-1 !text-xs" data-action="delete-plan"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Delete plan</button>
+        </div>
+      </div>
+      <div id="planWeeks" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <!-- ================= ACTIVITIES ================= -->
+  <section id="tab-activities" class="tab-panel hidden space-y-3">
+    <div class="card p-3 flex flex-col sm:flex-row gap-2 sm:items-center">
+      <div class="relative flex-1">
+        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+        <input id="actSearch" type="search" class="input !pl-9" placeholder="Search runs by name, date or type…">
+      </div>
+      <select id="actType" class="input sm:!w-44"><option value="all">All types</option><option value="Run">Run</option><option value="TrailRun">Trail Run</option></select>
+      <span id="actCount" class="text-xs text-slate-400 sm:w-24 sm:text-right"></span>
+    </div>
+    <div class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm min-w-[780px]">
+          <thead class="bg-slate-900/60 text-slate-400 text-xs uppercase tracking-wide">
+            <tr>
+              <th class="text-left px-3 py-2.5" data-sort="date">Date</th>
+              <th class="text-left px-3 py-2.5" data-sort="name">Name</th>
+              <th class="text-left px-3 py-2.5" data-sort="type">Type</th>
+              <th class="text-right px-3 py-2.5" data-sort="distKm">Distance</th>
+              <th class="text-right px-3 py-2.5" data-sort="pace">Pace</th>
+              <th class="text-right px-3 py-2.5" data-sort="elev">Elev</th>
+              <th class="text-right px-3 py-2.5" data-sort="hr">Avg HR</th>
+              <th class="px-3 py-2.5 sticky right-0 bg-[#0f172a]"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="actBody" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+      <div id="actEmpty" class="hidden p-8 text-center text-sm text-slate-400"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= SETTINGS MODAL ================= -->
+<div id="settingsModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="absolute inset-0 bg-black/70" data-close-modal></div>
+  <div class="absolute inset-0 flex items-end sm:items-center justify-center pointer-events-none">
+    <div class="card pointer-events-auto w-full sm:max-w-xl max-h-[92vh] overflow-y-auto !rounded-b-none sm:!rounded-b-[14px] shadow-2xl">
+      <div class="sticky top-0 bg-[#111827] z-10 flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <h2 id="settingsTitle" class="font-bold flex items-center gap-2"><i data-lucide="settings" class="w-4 h-4 text-[#FC4C02]"></i>Settings</h2>
+        <button class="btn !p-1.5" data-close-modal aria-label="Close"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="settingsForm" class="p-4 space-y-4" autocomplete="off">
+        <p class="text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg p-3">Everything below is stored only in this browser's <code class="k">localStorage</code> and is sent only to Strava and Google. Nothing is hardcoded in the app.</p>
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold text-[#FC4C02]">Strava</h3>
+          <div><label class="label" for="sClientId">Client ID</label><input id="sClientId" class="input" type="text" inputmode="numeric" placeholder="e.g. 123456"></div>
+          <div><label class="label" for="sClientSecret">Client Secret</label><input id="sClientSecret" class="input secret" type="password" placeholder="Strava client secret"></div>
+          <div><label class="label" for="sRefreshToken">Refresh Token</label><input id="sRefreshToken" class="input secret" type="password" placeholder="Refresh token with activity:read_all"></div>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold text-[#FC4C02]">Google Gemini</h3>
+          <div><label class="label" for="sGeminiKey">API Key</label><input id="sGeminiKey" class="input secret" type="password" placeholder="AIza…"></div>
+          <div><label class="label" for="sModel">Gemini model</label><input id="sModel" class="input" type="text" placeholder="gemini-2.5-flash" spellcheck="false"></div>
+        </div>
+
+        <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer"><input id="showSecrets" type="checkbox" class="cb"> Show secrets</label>
+
+        <details class="rounded-lg border border-slate-800 bg-slate-900/40">
+          <summary class="flex items-center justify-between px-3 py-3 text-sm font-semibold"><span class="flex items-center gap-2"><i data-lucide="book-open" class="w-4 h-4 text-cyan-400"></i>Setup guide</span><i data-lucide="chevron-down" class="w-4 h-4 chev transition-transform"></i></summary>
+          <div class="px-3 pb-4 text-sm text-slate-300 space-y-4">
+            <div>
+              <p class="font-bold text-white mb-1">A. Get your Strava Refresh Token</p>
+              <ol class="list-decimal ml-5 space-y-2 text-[13px] leading-relaxed">
+                <li>Open <a class="link" href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> and create an app. Set <b>Authorization Callback Domain</b> to <code class="k">localhost</code>. Copy the <b>Client ID</b> and <b>Client Secret</b> into the fields above.</li>
+                <li>Open this authorization link (it updates with your Client ID). Keep <b>"View data about your private activities"</b> ticked, then press <b>Authorize</b>:
+                  <div class="mt-1"><a id="authLink" class="link text-xs" href="#" target="_blank" rel="noopener">Enter your Client ID first</a></div>
+                  <div class="mt-1 text-xs text-slate-400">URL scope: <code class="k">scope=read,activity:read_all</code></div>
+                </li>
+                <li>Your browser lands on a page like <code class="k">http://localhost/?state=&amp;code=XXXX&amp;scope=read,activity:read_all</code>. The page itself won't load — that's expected. Copy the <code class="k">code</code> value (or paste the whole URL) below:
+                  <div class="flex gap-2 mt-2">
+                    <input id="authCode" class="input" type="text" placeholder="Paste code or full redirect URL" spellcheck="false">
+                    <button type="button" id="exchangeBtn" class="btn btn-primary shrink-0">Get token</button>
+                  </div>
+                </li>
+                <li>The refresh token fills in automatically. Press <b>Save settings</b>. (Strava may rotate it on each sync; the app stores the newest one.)</li>
+              </ol>
+              <p class="text-[11px] text-slate-500 mt-2">Prefer the terminal? <code class="k">curl -X POST https://www.strava.com/oauth/token -d client_id=ID -d client_secret=SECRET -d code=CODE -d grant_type=authorization_code</code></p>
+            </div>
+            <div>
+              <p class="font-bold text-white mb-1">B. Get a free Gemini API key</p>
+              <ol class="list-decimal ml-5 space-y-1 text-[13px] leading-relaxed">
+                <li>Go to <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in.</li>
+                <li>Click <b>Create API key</b>, copy it and paste it above.</li>
+                <li>The model defaults to <code class="k">gemini-2.5-flash</code>. Change the model field any time (for example when Google releases a newer one) — no code edits needed.</li>
+              </ol>
+            </div>
+          </div>
+        </details>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="submit" class="btn btn-primary flex-1 !py-2.5"><i data-lucide="save" class="w-4 h-4"></i>Save settings</button>
+          <button type="button" class="btn" data-close-modal>Cancel</button>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3 space-y-2">
+          <p class="label !mb-1">Data</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn btn-danger !text-xs" data-action="clear-activities">Clear synced runs</button>
+            <button type="button" class="btn btn-danger !text-xs" data-action="reset-all">Reset everything</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ACTIVITY DETAIL MODAL ================= -->
+<div id="actModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="actModalTitle">
+  <div class="absolute inset-0 bg-black/70" data-close-act></div>
+  <div class="absolute inset-0 flex items-end sm:items-center justify-center pointer-events-none">
+    <div class="card pointer-events-auto w-full sm:max-w-md max-h-[92vh] overflow-y-auto !rounded-b-none sm:!rounded-b-[14px] shadow-2xl">
+      <div class="sticky top-0 bg-[#111827] z-10 flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <h2 id="actModalTitle" class="font-bold flex items-center gap-2"><i data-lucide="footprints" class="w-4 h-4 text-[#FC4C02]"></i>Run details</h2>
+        <button class="btn !p-1.5" data-close-act aria-label="Close"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="actDetailBody" class="p-4 space-y-4"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= INSTAGRAM CARD MODAL ================= -->
+<div id="igModal" class="fixed inset-0 z-[55] hidden" role="dialog" aria-modal="true" aria-labelledby="igHeading">
+  <div class="absolute inset-0 bg-black/80" data-close-ig></div>
+  <div class="absolute inset-0 flex items-end sm:items-center justify-center pointer-events-none sm:p-4">
+    <div class="card pointer-events-auto w-full sm:max-w-5xl h-[96vh] sm:h-auto sm:max-h-[94vh] flex flex-col overflow-hidden !rounded-b-none sm:!rounded-b-[14px] shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 shrink-0">
+        <h2 id="igHeading" class="font-bold flex items-center gap-2"><i data-lucide="camera" class="w-4 h-4 text-[#FC4C02]"></i>Instagram Card</h2>
+        <button class="btn !p-1.5" data-close-ig aria-label="Close"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto">
+        <div class="grid md:grid-cols-2 gap-4 p-4">
+          <!-- preview -->
+          <div class="min-w-0 md:sticky md:top-0 self-start space-y-2">
+            <div class="checker rounded-xl border border-slate-800 p-2" style="text-align:center">
+              <canvas id="igCanvas" width="1080" height="1440" style="display:block;margin:0 auto;max-width:100%;max-height:62vh;width:auto;height:auto"></canvas>
+            </div>
+            <div id="igMeta" class="text-center text-xs text-slate-500"></div>
+          </div>
+
+          <!-- controls -->
+          <div class="min-w-0 space-y-4">
+            <div>
+              <span class="label">Format</span>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="btn seg" data-ig-key="ratio" data-ig-val="3:4">3:4 Portrait<span class="text-[10px] opacity-70">1080×1440</span></button>
+                <button type="button" class="btn seg" data-ig-key="ratio" data-ig-val="1:1">1:1 Square<span class="text-[10px] opacity-70">1080×1080</span></button>
+              </div>
+            </div>
+
+            <div>
+              <span class="label">Background &amp; style</span>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="btn seg" data-ig-key="style" data-ig-val="dark">Dark Athletic</button>
+                <button type="button" class="btn seg" data-ig-key="style" data-ig-val="light">Minimal Light</button>
+                <button type="button" class="btn seg" data-ig-key="style" data-ig-val="transparent">Transparent overlay</button>
+                <button type="button" class="btn seg" data-ig-key="style" data-ig-val="photo">Custom photo</button>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1.5">Transparent exports a PNG with no background — drop it over a photo in Instagram Stories, VN or CapCut.</p>
+              <div id="igPhotoBox" class="hidden mt-2 space-y-2">
+                <input id="igPhoto" type="file" accept="image/*" class="input !p-1.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#FC4C02] file:text-white file:px-3 file:py-1.5 file:font-semibold">
+                <div class="flex items-center justify-between gap-2"><span id="igPhotoHint" class="text-xs text-slate-400"></span><button type="button" id="igPhotoClear" class="btn btn-danger !py-1 !text-xs">Remove photo</button></div>
+              </div>
+            </div>
+
+            <div>
+              <span class="label">Text</span>
+              <input id="igTitle" class="input" type="text" maxlength="80" placeholder="Activity title" autocomplete="off">
+              <input data-ig="tagline" class="input mt-2" type="text" maxlength="60" placeholder="Tagline / location / @handle" autocomplete="off">
+            </div>
+
+            <div>
+              <span class="label">Show on card</span>
+              <div class="grid grid-cols-2 gap-x-3 gap-y-2.5 text-sm">
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="showTitle"> Title</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="showDate"> Date &amp; time</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input id="igRoute" type="checkbox" class="cb" data-ig="showRoute"> Route map</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="showDist"> Distance</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="showTime"> Moving time</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input id="igPace" type="checkbox" class="cb" data-ig="showPace"> Avg pace</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="showElev"> Elevation</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input id="igHr" type="checkbox" class="cb" data-ig="showHr"> Avg heart rate</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="showTag"> Tagline / handle</label>
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="footer"> “Powered by” footer</label>
+              </div>
+              <p id="igNoRoute" class="hidden text-xs text-amber-300 mt-2">No GPS route for this run, so the card is typography-only. If this is a Strava run that does have a map and you synced before this update, press Sync again to fetch routes.</p>
+            </div>
+
+            <div id="igRouteOpts" class="space-y-3">
+              <span class="label !mb-0">Route line</span>
+              <div>
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>Thickness</span><span id="igThickVal"></span></div>
+                <input type="range" min="3" max="24" step="1" data-ig="thick" class="w-full" style="accent-color:#FC4C02">
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="cb" data-ig="glow"> Glow</label>
+                <label class="flex items-center gap-2">Colour <input type="color" data-ig="routeColor" class="h-8 w-10 rounded bg-transparent border border-slate-700 cursor-pointer p-0.5" aria-label="Route colour"></label>
+                <button type="button" class="btn seg !py-1 !text-xs" data-ig-key="routeColor" data-ig-val="">Auto</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="shrink-0 border-t border-slate-800 p-3 flex gap-2" style="padding-bottom:calc(env(safe-area-inset-bottom) + .75rem)">
+        <button type="button" id="igDownloadBtn" class="btn btn-primary flex-1 !py-3"><i data-lucide="download" class="w-4 h-4"></i>Download PNG</button>
+        <button type="button" id="igShareBtn" class="btn flex-1 !py-3"><i data-lucide="share-2" class="w-4 h-4"></i>Share</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="fixed left-1/2 -translate-x-1/2 z-[60] w-[92vw] max-w-sm space-y-2 pointer-events-none" style="bottom:calc(env(safe-area-inset-bottom) + 1rem)"></div>
+
+<noscript><p style="padding:1rem">This app needs JavaScript.</p></noscript>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================================================
+   Storage + helpers
+   ============================================================ */
+const LS = {
+  settings: 'sac_settings', acts: 'sac_activities', synced: 'sac_last_synced', demo: 'sac_demo',
+  target: 'sac_target', plan: 'sac_plan', checks: 'sac_checks', tab: 'sac_tab', ig: 'sac_ig'
+};
+const DAY = 864e5;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+function load(key, fallback) {
+  try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); }
+  catch (e) { return fallback; }
+}
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { toast('Could not save to this browser (storage full or blocked).', 'error'); return false; }
+}
+function remove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+
+const state = {
+  settings: Object.assign({ clientId: '', clientSecret: '', refreshToken: '', geminiKey: '', model: 'gemini-2.5-flash' }, load(LS.settings, {})),
+  acts: load(LS.acts, []),
+  synced: load(LS.synced, null),
+  demo: !!load(LS.demo, false),
+  target: Object.assign({ raceType: 'Half Marathon', finishTime: '', raceDate: '', days: '4', terrain: 'Road', notes: '' }, load(LS.target, {})),
+  plan: load(LS.plan, null),
+  checks: load(LS.checks, {}),
+  tab: load(LS.tab, 'dashboard'),
+  demoActs: null, chart: null, syncing: false, generating: false, genError: null,
+  search: '', typeFilter: 'all', sort: { key: 'date', dir: -1 },
+  open: new Set(), access: null
+};
+if (!state.settings.model) state.settings.model = 'gemini-2.5-flash';
+
+/* ---------- formatting ---------- */
+function fmtPace(sec) {
+  if (!sec || !isFinite(sec)) return '–';
+  let m = Math.floor(sec / 60), s = Math.round(sec % 60);
+  if (s === 60) { m++; s = 0; }
+  return m + ':' + String(s).padStart(2, '0');
+}
+const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDateShort = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const fmtDateTime = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const r1 = (n) => Math.round(n * 10) / 10;
+const num = (v, d = 0) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+function icons() { try { if (window.lucide) window.lucide.createIcons(); } catch (e) {} }
+
+/* ---------- toasts ---------- */
+function toast(msg, type = 'info', ms) {
+  const box = $('toasts'); if (!box) return;
+  const colors = { info: 'border-slate-600 text-slate-100', success: 'border-emerald-500/60 text-emerald-100', error: 'border-red-500/60 text-red-100' };
+  const el = document.createElement('div');
+  el.className = `toast pointer-events-auto bg-[#0f172a] border rounded-xl px-4 py-3 text-sm shadow-xl ${colors[type] || colors.info}`;
+  el.textContent = msg;
+  el.addEventListener('click', () => el.remove());
+  box.appendChild(el);
+  setTimeout(() => el.remove(), ms || (type === 'error' ? 7000 : 3800));
+}
+
+/* ---------- network ---------- */
+async function fetchJson(url, opts = {}, timeout = 30000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeout);
+  let res;
+  try { res = await fetch(url, Object.assign({}, opts, { signal: ctl.signal })); }
+  catch (e) {
+    clearTimeout(timer);
+    const err = new Error(e && e.name === 'AbortError' ? 'The request timed out.' : 'Network error — could not reach the server.');
+    err.network = true; err.timeout = !!(e && e.name === 'AbortError');
+    throw err;
+  }
+  clearTimeout(timer);
+  let data = null;
+  const txt = await res.text();
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = { raw: txt }; }
+  if (!res.ok) {
+    const msg = data && (data.message || (data.error && data.error.message) || (typeof data.error === 'string' ? data.error : '')) || `HTTP ${res.status}`;
+    const err = new Error(msg); err.status = res.status; err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+/* ============================================================
+   Date + metrics
+   ============================================================ */
+function endOfToday() { const d = new Date(); d.setHours(23, 59, 59, 999); return d.getTime(); }
+
+// Rolling 7-day buckets ending today. Returned in chronological order.
+function weekBuckets(acts, n) {
+  const end = endOfToday();
+  const b = [];
+  for (let i = 0; i < n; i++) {
+    b.push({ idx: i, start: new Date(end - (i + 1) * 7 * DAY + 1), km: 0, elev: 0, runs: 0 });
+  }
+  for (const a of acts) {
+    const t = +new Date(a.date);
+    if (!isFinite(t) || t > end) continue;
+    const w = Math.floor((end - t) / (7 * DAY));
+    if (w >= 0 && w < n) { b[w].km += a.distKm; b[w].elev += a.elev || 0; b[w].runs++; }
+  }
+  return b.reverse();
+}
+
+function weightedPace(runs) {
+  const km = runs.reduce((s, a) => s + a.distKm, 0);
+  const sec = runs.reduce((s, a) => s + a.movingSec, 0);
+  return km > 0 ? sec / km : null;
+}
+
+function computeMetrics(acts) {
+  const buckets = weekBuckets(acts, 6);
+  const end = endOfToday(), cutoff = end - 42 * DAY;
+  const win = acts.filter((a) => { const t = +new Date(a.date); return t > cutoff && t <= end; });
+  const totalKm = win.reduce((s, a) => s + a.distKm, 0);
+  const totalElev = win.reduce((s, a) => s + (a.elev || 0), 0);
+  let longest = null;
+  for (const a of win) if (!longest || a.distKm > longest.distKm) longest = a;
+
+  const real = win.filter((a) => a.distKm >= 3 && a.pace > 0).sort((x, y) => x.pace - y.pace); // fast → slow
+  let easyPace = null, tempoPace = null;
+  if (real.length) {
+    const cut = Math.floor(real.length * 0.4);
+    const easyRuns = real.slice(cut);                 // slowest 60 %
+    easyPace = weightedPace(easyRuns.length ? easyRuns : real);
+    const tempoRuns = real.slice(0, Math.max(1, Math.ceil(real.length * 0.25))); // fastest 25 %
+    tempoPace = weightedPace(tempoRuns);
+  }
+  const hrRuns = win.filter((a) => a.hr > 0);
+  const hrTime = hrRuns.reduce((s, a) => s + a.movingSec, 0);
+  const avgHr = hrTime > 0 ? hrRuns.reduce((s, a) => s + a.hr * a.movingSec, 0) / hrTime : null;
+  const trail = win.filter((a) => a.type === 'TrailRun').length;
+
+  return {
+    buckets, runCount: win.length, totalKm, avgWeeklyKm: totalKm / 6, totalElev,
+    longestKm: longest ? longest.distKm : 0, longestDate: longest ? longest.date : null,
+    easyPace, tempoPace, avgHr, trailShare: win.length ? trail / win.length : 0
+  };
+}
+
+function buildProfile(acts) {
+  const m = computeMetrics(acts);
+  return {
+    windowWeeks: 6,
+    runsInWindow: m.runCount,
+    weeklyKm_oldestToNewest: m.buckets.map((b) => r1(b.km)),
+    weeklyElevationM_oldestToNewest: m.buckets.map((b) => Math.round(b.elev)),
+    weeklyRunCount_oldestToNewest: m.buckets.map((b) => b.runs),
+    avgWeeklyKm: r1(m.avgWeeklyKm),
+    avgRunsPerWeek: r1(m.runCount / 6),
+    longestRunKm: r1(m.longestKm),
+    totalElevationM: Math.round(m.totalElev),
+    avgEasyPacePerKm: m.easyPace ? fmtPace(m.easyPace) : null,
+    avgTempoPacePerKm: m.tempoPace ? fmtPace(m.tempoPace) : null,
+    avgHeartRateBpm: m.avgHr ? Math.round(m.avgHr) : null,
+    trailRunShare: Math.round(m.trailShare * 100) / 100
+  };
+}
+
+/* ============================================================
+   Activities source (real vs demo)
+   ============================================================ */
+function mulberry32(a) {
+  return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+function genDemo() {
+  const rnd = mulberry32(2026);
+  const rrnd = mulberry32(77);
+  const jit = (v, p) => v * (1 + (rnd() * 2 - 1) * p);
+  const specs = {
+    easy:     { km: 8,   pace: 368, hr: 147, el: 9,  type: 'Run',      names: ['Morning Easy Run', 'Easy Aerobic Run', 'Easy Run by the Park'] },
+    tempo:    { km: 10,  pace: 312, hr: 168, el: 10, type: 'Run',      names: ['Tempo Run', 'Threshold Session', 'Steady Tempo Miles'] },
+    trail:    { km: 13,  pace: 432, hr: 155, el: 48, type: 'TrailRun', names: ['Weekend Trail Run', 'Hill Trail Loop', 'Forest Ridge Trail', 'Trail Climb Day'] },
+    long:     { km: 17,  pace: 384, hr: 152, el: 11, type: 'Run',      names: ['Sunday Long Run', 'Long Slow Distance', 'Long Run + Strides'] },
+    recovery: { km: 5.5, pace: 395, hr: 140, el: 6,  type: 'Run',      names: ['Recovery Jog', 'Shake-out Run'] }
+  };
+  const out = []; let id = 9000000;
+  for (let off = 41; off >= 0; off--) {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - off);
+    const wi = Math.floor((41 - off) / 7);               // 0..5 progression
+    const wd = d.getDay();
+    let kind = null;
+    if (wd === 2) kind = 'easy'; else if (wd === 4) kind = 'tempo'; else if (wd === 6) kind = 'trail'; else if (wd === 0) kind = 'long'; else if (wd === 3 && rnd() > 0.45) kind = 'recovery';
+    if (!kind) continue;
+    const load = (1 + wi * 0.07) * (wi === 3 ? 0.78 : 1);   // build with a down week
+    const s = specs[kind];
+    const km = Math.max(3, r1(jit(s.km * load, 0.06)));
+    const pace = jit(s.pace * (1 - wi * 0.004), 0.025);
+    const when = new Date(d); when.setHours(kind === 'long' || kind === 'trail' ? 7 : 6, Math.floor(rnd() * 50), 0, 0);
+    if (+when > Date.now()) continue;
+    out.push({
+      id: id++, date: when.toISOString(), name: s.names[Math.floor(rnd() * s.names.length)], type: s.type,
+      distKm: km, movingSec: Math.round(km * pace), pace: pace, elev: Math.round(jit(s.el * km, 0.2)), hr: Math.round(jit(s.hr, 0.025)),
+      poly: demoRoute(rrnd, kind, km)
+    });
+  }
+  out.sort((a, b) => +new Date(b.date) - +new Date(a.date));
+  return out;
+}
+
+function getActs() {
+  if (state.demo) { if (!state.demoActs) state.demoActs = genDemo(); return state.demoActs; }
+  return state.acts;
+}
+
+function setDemo(on) {
+  state.demo = on;
+  if (on && !state.demoActs) state.demoActs = genDemo();
+  save(LS.demo, on);
+  renderAll();
+  toast(on ? 'Demo Mode on — 6 weeks of sample runs loaded.' : 'Demo Mode off.', on ? 'success' : 'info');
+}
+
+/* ============================================================
+   Strava
+   ============================================================ */
+function explainStravaError(e, step) {
+  if (e.network) return e.timeout ? 'Strava took too long to respond. Try again.' : 'Could not reach Strava. This is usually a network problem, a content blocker, or a CORS restriction — check your connection and try again.';
+  const errs = (e.data && e.data.errors) || [];
+  const fields = errs.map((x) => `${x.resource || ''}.${x.field || ''}:${x.code || ''}`).join(' ');
+  if (e.status === 429) return 'Strava rate limit reached. Wait a few minutes and sync again.';
+  if (/activity:read_permission|missing/i.test(fields)) return 'Your token is missing the activity:read_all scope. Re-authorize with scope=read,activity:read_all (see Setup guide) and get a new refresh token.';
+  if (step === 'token') {
+    if (/client/i.test(fields)) return 'Strava rejected the Client ID / Client Secret. Double-check them in Settings.';
+    if (/refresh_token|code/i.test(fields) || e.status === 400 || e.status === 401) return 'Strava rejected the refresh token (invalid, revoked or expired). Generate a new one via the Setup guide.';
+  }
+  if (e.status === 401) return 'Strava says the access is unauthorized. Re-authorize with activity:read_all and update your refresh token.';
+  return 'Strava error: ' + e.message;
+}
+
+async function getAccessToken(force) {
+  const s = state.settings;
+  if (!force && state.access && state.access.exp - 60 > Date.now() / 1000) return state.access.token;
+  const body = new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, refresh_token: s.refreshToken, grant_type: 'refresh_token' });
+  const tr = await fetchJson('https://www.strava.com/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+  if (!tr || !tr.access_token) throw new Error('Strava did not return an access token.');
+  state.access = { token: tr.access_token, exp: tr.expires_at || (Date.now() / 1000 + 3600) };
+  if (tr.refresh_token && tr.refresh_token !== s.refreshToken) { s.refreshToken = tr.refresh_token; save(LS.settings, s); }
+  return tr.access_token;
+}
+
+function normalizeStrava(a) {
+  const distKm = num(a.distance) / 1000;
+  const movingSec = num(a.moving_time);
+  const local = String(a.start_date_local || a.start_date || '').replace('Z', '');
+  const dt = new Date(local);
+  return {
+    id: a.id, date: isNaN(+dt) ? new Date().toISOString() : dt.toISOString(), name: a.name || 'Run',
+    type: a.sport_type || a.type || 'Run', distKm, movingSec, pace: distKm > 0 ? movingSec / distKm : 0,
+    elev: Math.round(num(a.total_elevation_gain)), hr: a.average_heartrate ? Math.round(a.average_heartrate) : 0,
+    poly: (a.map && (a.map.summary_polyline || '')) || ''
+  };
+}
+
+async function syncStrava() {
+  if (state.syncing) return;
+  const s = state.settings;
+  if (!s.clientId || !s.clientSecret || !s.refreshToken) {
+    toast('Add your Strava Client ID, Secret and Refresh Token in Settings first.', 'error');
+    openSettings(); return;
+  }
+  setSyncing(true);
+  try {
+    let token;
+    try { token = await getAccessToken(false); }
+    catch (e) { throw new Error(explainStravaError(e, 'token')); }
+    let list;
+    try {
+      list = await fetchJson('https://www.strava.com/api/v3/athlete/activities?per_page=60', { headers: { Authorization: 'Bearer ' + token } });
+    } catch (e) {
+      if (e.status === 401 && !/activity:read/i.test(JSON.stringify(e.data || {}))) {
+        try { token = await getAccessToken(true); list = await fetchJson('https://www.strava.com/api/v3/athlete/activities?per_page=60', { headers: { Authorization: 'Bearer ' + token } }); }
+        catch (e2) { throw new Error(explainStravaError(e2, 'activities')); }
+      } else throw new Error(explainStravaError(e, 'activities'));
+    }
+    if (!Array.isArray(list)) throw new Error('Unexpected response from Strava.');
+    const runs = list.filter((a) => ['Run', 'TrailRun'].includes(a.sport_type || a.type)).map(normalizeStrava)
+      .sort((a, b) => +new Date(b.date) - +new Date(a.date));
+    state.acts = runs; state.synced = Date.now();
+    save(LS.acts, runs); save(LS.synced, state.synced);
+    if (state.demo) { state.demo = false; save(LS.demo, false); }
+    renderAll();
+    toast(runs.length ? `Synced ${runs.length} runs from Strava.` : 'Connected, but no runs found in your last 60 activities.', runs.length ? 'success' : 'info');
+  } catch (e) {
+    toast(e.message || 'Sync failed.', 'error');
+  } finally { setSyncing(false); }
+}
+
+function setSyncing(on) {
+  state.syncing = on;
+  $('syncBtn').disabled = on;
+  $('syncIcon').classList.toggle('spin', on);
+}
+
+async function exchangeCode() {
+  const s = { clientId: $('sClientId').value.trim(), clientSecret: $('sClientSecret').value.trim() };
+  let raw = $('authCode').value.trim();
+  if (!s.clientId || !s.clientSecret) { toast('Enter Client ID and Client Secret first.', 'error'); return; }
+  if (!raw) { toast('Paste the code (or the full redirect URL).', 'error'); return; }
+  const m = raw.match(/[?&]code=([^&\s]+)/);
+  if (m) raw = decodeURIComponent(m[1]);
+  const btn = $('exchangeBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  try {
+    const body = new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, code: raw, grant_type: 'authorization_code' });
+    const tr = await fetchJson('https://www.strava.com/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    if (!tr || !tr.refresh_token) throw new Error('No refresh token returned.');
+    $('sRefreshToken').value = tr.refresh_token;
+    $('authCode').value = '';
+    toast('Refresh token received — press Save settings.', 'success');
+  } catch (e) {
+    const msg = e.network ? explainStravaError(e, 'token') : 'Strava rejected that code (codes are single-use and expire fast). Authorize again and paste the fresh code.';
+    toast(msg, 'error');
+  } finally { btn.disabled = false; btn.textContent = 'Get token'; }
+}
+
+/* ============================================================
+   Gemini
+   ============================================================ */
+function parseJsonLoose(text) {
+  let t = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  try { return JSON.parse(t); } catch (e) {}
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+  throw new Error('not json');
+}
+
+async function callGemini(userPrompt, systemPrompt) {
+  const s = state.settings;
+  const model = (s.model || 'gemini-2.5-flash').trim().replace(/^models\//, '');
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(s.geminiKey)}`;
+  const body = {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.4, maxOutputTokens: 32768 }
+  };
+  let data;
+  try {
+    data = await fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 180000);
+  } catch (e) {
+    if (e.network) throw new Error(e.timeout ? 'Gemini took too long to respond. Try again, or use a faster model / fewer weeks.' : 'Could not reach the Gemini API. Check your connection or content blockers.');
+    if (e.status === 400 && /api key/i.test(e.message)) throw new Error('Gemini rejected your API key. Check it in Settings.');
+    if (e.status === 403) throw new Error('Gemini denied access (403). Your API key may be restricted or not enabled for this model.');
+    if (e.status === 404) throw new Error(`Gemini model "${model}" was not found. Change the model name in Settings.`);
+    if (e.status === 429) throw new Error('Gemini quota / rate limit reached. Wait a minute or try another model.');
+    throw new Error('Gemini error: ' + e.message);
+  }
+  const cand = data && data.candidates && data.candidates[0];
+  if (!cand) {
+    const br = data && data.promptFeedback && data.promptFeedback.blockReason;
+    throw new Error(br ? 'Gemini blocked the request (' + br + ').' : 'Gemini returned no candidates.');
+  }
+  const text = ((cand.content && cand.content.parts) || []).map((p) => p.text || '').join('');
+  if (!text.trim()) throw new Error('Gemini returned an empty response (' + (cand.finishReason || 'unknown') + ').');
+  return { text, finish: cand.finishReason };
+}
+
+function zoneText(v) {
+  if (v == null) return '–';
+  if (typeof v === 'object') return Object.values(v).map(String).join(' · ');
+  return String(v);
+}
+
+function normalizePlan(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('shape');
+  const an = raw.analysis || {};
+  const z = an.recommendedZones || {};
+  const weeksRaw = Array.isArray(raw.weeklyPlan) ? raw.weeklyPlan : [];
+  if (!weeksRaw.length) throw new Error('shape');
+  const weeks = weeksRaw.map((w, i) => {
+    const workouts = (Array.isArray(w.workouts) ? w.workouts : []).map((x) => ({
+      day: String(x.day || ''), type: String(x.type || 'Run'), description: String(x.description || ''),
+      distanceKm: num(x.distanceKm), targetPace: x.targetPace == null ? '' : String(x.targetPace), notes: x.notes == null ? '' : String(x.notes)
+    }));
+    const sum = workouts.reduce((s, x) => s + x.distanceKm, 0);
+    return { week: num(w.week, i + 1), focus: String(w.focus || ''), totalKm: sum > 0 ? r1(sum) : r1(num(w.totalKm)), workouts };
+  });
+  return {
+    analysis: {
+      currentWeeklyKm: an.currentWeeklyKm == null ? '' : an.currentWeeklyKm,
+      estimatedCurrentTime: String(an.estimatedCurrentTime || ''),
+      gapSummary: String(an.gapSummary || ''),
+      recommendedZones: { easy: zoneText(z.easy), tempo: zoneText(z.tempo), threshold: zoneText(z.threshold), long: zoneText(z.long) }
+    },
+    weeklyPlan: weeks
+  };
+}
+
+function planStartMonday(raceDate) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  const dow = (d.getDay() + 6) % 7;                       // Mon = 0
+  const thisMon = new Date(d); thisMon.setDate(d.getDate() - dow);
+  if (dow === 0) return thisMon;
+  if (raceDate && (raceDate - d) / DAY <= 14) return thisMon;
+  const next = new Date(thisMon); next.setDate(thisMon.getDate() + 7); return next;
+}
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const SYSTEM_PROMPT = `You are an expert running coach (road, trail and ultra, 5K to 50K+). You write safe, progressive, individualised training plans from real training data.
+Rules:
+- Respond with a single JSON object only. No markdown, no commentary.
+- Metric units. Paces as m:ss per km (e.g. "5:30/km"); for trail or hilly sessions you may add an effort/HR cue.
+- Progress load gradually (roughly <=10% per week), add a recovery week about every 3rd-4th week, and taper before the race. If the race is a trail/ultra, include climbing/vert and time-on-feet work; if road, include appropriate speed work.
+- Be honest in the gap analysis: say whether the goal is realistic given the data, and what has to change.
+- Only list real training sessions (no rest days). Order each week's workouts chronologically and use day names Mon, Tue, Wed, Thu, Fri, Sat, Sun.
+- Keep each "description" under 140 characters and each "notes" under 100 characters.`;
+
+async function generatePlan() {
+  if (state.generating) return;
+  readTargetForm();
+  const s = state.settings, t = state.target;
+  const acts = getActs();
+  if (!s.geminiKey) { toast('Add your Gemini API key in Settings first.', 'error'); openSettings(); return; }
+  if (!acts.length) { toast('No runs yet — sync Strava or turn on Demo Mode first.', 'error'); return; }
+  if (t.finishTime && !/^\d{1,2}(:\d{1,2}){1,2}$/.test(t.finishTime)) { toast('Target finish time should look like 1:45:00 or 24:30.', 'error'); return; }
+  let raceDate = null;
+  if (t.raceDate) {
+    raceDate = new Date(t.raceDate + 'T00:00:00');
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    if (isNaN(+raceDate) || raceDate < today) { toast('Pick a race date in the future.', 'error'); return; }
+  }
+  const start = planStartMonday(raceDate);
+  const weeks = raceDate ? Math.min(24, Math.max(1, Math.ceil(((raceDate - start) / DAY + 1) / 7))) : 12;
+  const profile = buildProfile(acts);
+  const today = new Date();
+
+  const userPrompt =
+`ATHLETE TRAINING PROFILE (last 6 weeks${state.demo ? ', sample data' : ' from Strava'}):
+${JSON.stringify(profile, null, 1)}
+
+TARGET:
+${JSON.stringify({ race: t.raceType, targetFinishTime: t.finishTime || 'not specified — propose a realistic goal', raceDate: t.raceDate || 'not specified', trainingDaysPerWeek: parseInt(t.days, 10), terrain: t.terrain, notesOrInjuries: t.notes || 'none' }, null, 1)}
+
+CONTEXT:
+- Today is ${today.toDateString()}.
+- Build exactly ${weeks} weeks. Week 1 begins on Monday ${ymd(start)}.${raceDate ? ` The race is on ${raceDate.toDateString()} — the last week must end with the race itself as a workout of type "Race".` : ''}
+- Each week must have ${t.days} training sessions (taper/race week may have fewer).
+- Respect the injury notes and terrain preference. Anchor paces to the athlete's actual easy/tempo paces.
+
+Return ONLY JSON in exactly this shape:
+{
+  "analysis": {
+    "currentWeeklyKm": number,
+    "estimatedCurrentTime": "string, estimated finish time for the target race if run today",
+    "gapSummary": "string, 3-6 sentences on the fitness gap to the goal and the plan of attack",
+    "recommendedZones": { "easy": "string pace range + HR cue", "tempo": "string", "threshold": "string", "long": "string" }
+  },
+  "weeklyPlan": [
+    { "week": 1, "focus": "string", "totalKm": number,
+      "workouts": [ { "day": "Tue", "type": "Easy|Tempo|Intervals|Threshold|Long Run|Hill Repeats|Trail Run|Recovery|Cross-Training|Race", "description": "string", "distanceKm": number, "targetPace": "string", "notes": "string" } ] }
+  ]
+}`;
+
+  state.generating = true; state.genError = null;
+  renderCoach(); setGenBtn(true);
+  try {
+    const { text, finish } = await callGemini(userPrompt, SYSTEM_PROMPT);
+    let parsed;
+    try { parsed = normalizePlan(parseJsonLoose(text)); }
+    catch (e) {
+      throw new Error(finish === 'MAX_TOKENS'
+        ? 'The plan was too long and got cut off. Try fewer training days, a nearer race date, or a model with a larger output limit.'
+        : 'Gemini returned something that was not a valid plan. Please try again.');
+    }
+    state.plan = {
+      id: Date.now(), generatedAt: Date.now(), source: state.demo ? 'demo' : 'strava',
+      target: Object.assign({}, t), startDate: ymd(start), analysis: parsed.analysis, weeklyPlan: parsed.weeklyPlan
+    };
+    state.checks = {}; state.open = new Set();
+    save(LS.plan, state.plan); save(LS.checks, state.checks);
+    initOpenWeeks();
+    toast('Plan ready! Open the Training Plan tab to start ticking off workouts.', 'success');
+  } catch (e) {
+    state.genError = e.message || 'Plan generation failed.';
+    toast(state.genError, 'error');
+  } finally {
+    state.generating = false; setGenBtn(false);
+    renderCoach(); renderPlan();
+  }
+}
+
+function setGenBtn(on) {
+  const b = $('genBtn'); b.disabled = on;
+  b.innerHTML = on ? '<span class="spinner"></span><span>Coach is thinking…</span>' : '<i data-lucide="sparkles" class="w-4 h-4"></i><span>Generate Training Plan</span>';
+  icons();
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+function renderAll() { renderHeader(); renderDashboard(); renderCoach(); renderPlan(); renderActivities(); icons(); }
+
+function renderHeader() {
+  $('demoBtn').classList.toggle('btn-on', state.demo);
+  $('demoLabel').textContent = state.demo ? 'Demo on' : 'Demo';
+  $('demoBanner').classList.toggle('hidden', !state.demo);
+}
+
+function setTab(tab) {
+  if (!['dashboard', 'coach', 'plan', 'activities'].includes(tab)) tab = 'dashboard';
+  state.tab = tab; save(LS.tab, tab);
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== 'tab-' + tab));
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on); b.setAttribute('aria-selected', on);
+    if (on) { try { b.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {} }
+  });
+  if (tab === 'dashboard') renderDashboard();
+  window.scrollTo({ top: 0 });
+}
+
+/* ---------- Dashboard ---------- */
+function renderDashboard() {
+  const acts = getActs();
+  const has = acts.length > 0;
+  $('dashEmpty').classList.toggle('hidden', has);
+  $('dashContent').classList.toggle('hidden', !has);
+
+  const st = [];
+  if (state.demo) st.push('<span class="badge b-emerald">Demo data</span>');
+  else if (state.synced) st.push(`<span class="badge b-cyan">Strava</span><span>Last synced ${esc(fmtDateTime(state.synced))}</span>`);
+  else st.push('<span class="badge b-slate">Not synced</span><span>Press Sync or try Demo Mode.</span>');
+  $('dashStatus').innerHTML = st.join('');
+  if (!has) { destroyChart(); return; }
+
+  const m = computeMetrics(acts);
+  const kpis = [
+    { icon: 'route', label: 'Avg Weekly Distance', value: r1(m.avgWeeklyKm).toFixed(1), unit: 'km', sub: `${m.runCount} runs in 6 weeks`, color: 'text-[#FC4C02]' },
+    { icon: 'mountain', label: 'Total Elevation Gain', value: Math.round(m.totalElev).toLocaleString(), unit: 'm', sub: 'last 6 weeks', color: 'text-emerald-400' },
+    { icon: 'ruler', label: 'Longest Run', value: r1(m.longestKm).toFixed(1), unit: 'km', sub: m.longestDate ? fmtDateShort(m.longestDate) : '–', color: 'text-cyan-400' },
+    { icon: 'timer', label: 'Avg Easy Pace', value: fmtPace(m.easyPace), unit: '/km', sub: 'slower 60% of runs', color: 'text-amber-400' },
+    { icon: 'heart-pulse', label: 'Avg Heart Rate', value: m.avgHr ? Math.round(m.avgHr) : '–', unit: 'bpm', sub: 'time-weighted', color: 'text-rose-400' }
+  ];
+  $('kpis').innerHTML = kpis.map((k, i) => `
+    <div class="card p-3.5 ${i === 4 ? 'col-span-2 md:col-span-1' : ''}">
+      <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-slate-400"><i data-lucide="${k.icon}" class="w-4 h-4 ${k.color}"></i><span class="truncate">${k.label}</span></div>
+      <div class="mt-2 flex items-baseline gap-1"><span class="text-2xl font-extrabold">${esc(k.value)}</span><span class="text-xs text-slate-400">${k.unit}</span></div>
+      <div class="text-[11px] text-slate-500 mt-0.5">${esc(k.sub)}</div>
+    </div>`).join('');
+
+  $('recentRuns').innerHTML = acts.slice(0, 5).map((a) => `
+    <div class="py-2.5 flex items-center justify-between gap-3">
+      <div class="min-w-0"><div class="text-sm font-semibold truncate">${esc(a.name)}</div><div class="text-xs text-slate-400">${esc(fmtDate(a.date))} · ${typeBadge(a.type)}</div></div>
+      <div class="text-right shrink-0"><div class="text-sm font-bold">${a.distKm.toFixed(1)} km</div><div class="text-xs text-slate-400">${fmtPace(a.pace)}/km · ${a.elev} m</div></div>
+    </div>`).join('');
+
+  renderChart(acts);
+}
+
+function destroyChart() { if (state.chart) { state.chart.destroy(); state.chart = null; } }
+
+function renderChart(acts) {
+  if (state.tab !== 'dashboard') return;
+  if (typeof Chart === 'undefined') { $('chartFallback').classList.remove('hidden'); return; }
+  $('chartFallback').classList.add('hidden');
+  let b = weekBuckets(acts, 8);
+  while (b.length > 6 && b[0].runs === 0) b.shift();
+  $('chartRange').textContent = `Last ${b.length} weeks`;
+  const labels = b.map((x, i) => (i === b.length - 1 ? 'Latest' : fmtDateShort(x.start)));
+  destroyChart();
+  const grid = 'rgba(148,163,184,.1)', tick = '#94a3b8';
+  try {
+    state.chart = new Chart($('weeklyChart'), {
+      data: {
+        labels,
+        datasets: [
+          { type: 'bar', label: 'Mileage (km)', data: b.map((x) => r1(x.km)), backgroundColor: 'rgba(252,76,2,.85)', borderRadius: 6, yAxisID: 'y', order: 2 },
+          { type: 'line', label: 'Elevation (m)', data: b.map((x) => Math.round(x.elev)), borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.15)', tension: 0.3, pointRadius: 3, pointBackgroundColor: '#22d3ee', yAxisID: 'y1', order: 1 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 12 } } },
+        scales: {
+          x: { ticks: { color: tick }, grid: { color: grid } },
+          y: { position: 'left', beginAtZero: true, title: { display: true, text: 'km', color: tick }, ticks: { color: tick }, grid: { color: grid } },
+          y1: { position: 'right', beginAtZero: true, title: { display: true, text: 'm', color: tick }, ticks: { color: tick }, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  } catch (e) { $('chartFallback').classList.remove('hidden'); }
+}
+
+function typeBadge(t) {
+  return t === 'TrailRun' ? '<span class="badge b-cyan">Trail Run</span>' : '<span class="badge b-emerald">Run</span>';
+}
+
+/* ---------- AI Coach ---------- */
+function fillTargetForm() {
+  const t = state.target;
+  $('raceType').value = t.raceType; $('finishTime').value = t.finishTime; $('raceDate').value = t.raceDate;
+  $('trainDays').value = String(t.days); $('terrain').value = t.terrain; $('notes').value = t.notes;
+  const d = new Date(); $('raceDate').min = ymd(d);
+}
+function readTargetForm() {
+  state.target = {
+    raceType: $('raceType').value, finishTime: $('finishTime').value.trim(), raceDate: $('raceDate').value,
+    days: $('trainDays').value, terrain: $('terrain').value, notes: $('notes').value.trim()
+  };
+  save(LS.target, state.target);
+}
+
+function renderCoach() {
+  const acts = getActs();
+  const s = state.settings;
+  $('genHint').textContent = acts.length
+    ? `Uses ${acts.length} ${state.demo ? 'demo ' : ''}runs · model: ${s.model || 'gemini-2.5-flash'}${s.geminiKey ? '' : ' · API key missing'}`
+    : 'Sync Strava or enable Demo Mode so the coach has data to work with.';
+
+  const err = $('coachError');
+  if (state.genError) {
+    err.classList.remove('hidden');
+    err.innerHTML = `<div class="flex gap-3"><i data-lucide="alert-triangle" class="w-5 h-5 text-red-400 shrink-0 mt-0.5"></i><div class="min-w-0"><div class="font-bold text-red-300">Couldn't generate a plan</div><p class="text-sm text-slate-300 mt-1">${esc(state.genError)}</p></div></div>`;
+  } else { err.classList.add('hidden'); err.innerHTML = ''; }
+
+  // profile card
+  const pc = $('coachProfile');
+  if (!acts.length) {
+    pc.innerHTML = `<div class="text-center py-4"><p class="text-sm text-slate-400">No runs available yet.</p><div class="mt-3 flex justify-center gap-2"><button class="btn btn-primary" data-action="demo-on"><i data-lucide="flask-conical" class="w-4 h-4"></i>Load Demo Data</button><button class="btn" data-action="open-settings"><i data-lucide="settings" class="w-4 h-4"></i>Settings</button></div></div>`;
+  } else {
+    const p = buildProfile(acts);
+    const chip = (l, v) => `<div class="bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2"><div class="text-[10px] uppercase tracking-wide text-slate-500 font-bold">${l}</div><div class="text-sm font-bold">${esc(v)}</div></div>`;
+    pc.innerHTML = `
+      <div class="flex items-center gap-2 mb-3"><i data-lucide="gauge" class="w-4 h-4 text-cyan-400"></i><h2 class="font-bold">Your last 6 weeks</h2>${state.demo ? '<span class="badge b-emerald ml-auto">Demo</span>' : ''}</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        ${chip('Weekly km', p.avgWeeklyKm)}${chip('Longest', p.longestRunKm + ' km')}${chip('Easy pace', p.avgEasyPacePerKm || '–')}${chip('Tempo pace', p.avgTempoPacePerKm || '–')}
+        ${chip('Runs / week', p.avgRunsPerWeek)}${chip('Elevation', p.totalElevationM + ' m')}${chip('Avg HR', p.avgHeartRateBpm ? p.avgHeartRateBpm + ' bpm' : '–')}${chip('Trail share', Math.round(p.trailRunShare * 100) + '%')}
+      </div>
+      <details class="mt-3"><summary class="text-xs text-slate-400 flex items-center gap-1"><i data-lucide="chevron-down" class="w-3.5 h-3.5 chev transition-transform"></i>Metrics profile sent to Gemini</summary><pre class="mt-2 text-[11px] bg-[#0b1220] border border-slate-800 rounded-lg p-3 overflow-x-auto text-slate-300">${esc(JSON.stringify(p, null, 2))}</pre></details>`;
+  }
+
+  // results
+  const el = $('coachResults');
+  if (state.generating) {
+    el.innerHTML = `<div class="card p-8 text-center"><div class="spinner spinner-lg mx-auto"></div><p class="font-bold mt-4">Your coach is analysing your training…</p><p class="text-xs text-slate-400 mt-1">Longer plans can take up to a minute. Keep this tab open.</p></div>`;
+    icons(); return;
+  }
+  const p = state.plan;
+  if (!p) {
+    el.innerHTML = `<div class="card p-6 text-center"><div class="mx-auto w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mb-3"><i data-lucide="sparkles" class="w-6 h-6 text-[#FC4C02]"></i></div><h2 class="font-bold">No analysis yet</h2><p class="text-sm text-slate-400 mt-1">Set your race target and tap <b>Generate Training Plan</b> to get a fitness-gap analysis and pace zones.</p></div>`;
+    icons(); return;
+  }
+  const a = p.analysis;
+  const zones = [
+    { k: 'Easy', v: a.recommendedZones.easy, c: '#34d399' },
+    { k: 'Tempo', v: a.recommendedZones.tempo, c: '#fbbf24' },
+    { k: 'Threshold', v: a.recommendedZones.threshold, c: '#FC4C02' },
+    { k: 'Long', v: a.recommendedZones.long, c: '#22d3ee' }
+  ];
+  el.innerHTML = `
+    <div class="card p-4 space-y-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <i data-lucide="trending-up" class="w-4 h-4 text-[#FC4C02]"></i><h2 class="font-bold">Fitness Gap Analysis</h2>
+        <span class="text-xs text-slate-500 ml-auto">${esc(p.target.raceType)}${p.target.finishTime ? ' · goal ' + esc(p.target.finishTime) : ''} · ${p.weeklyPlan.length} wks${p.source === 'demo' ? ' · demo data' : ''}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3"><div class="text-[10px] uppercase tracking-wide text-slate-500 font-bold">Current weekly volume</div><div class="text-xl font-extrabold">${esc(a.currentWeeklyKm === '' ? '–' : a.currentWeeklyKm)}<span class="text-xs text-slate-400 font-medium"> km</span></div></div>
+        <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3"><div class="text-[10px] uppercase tracking-wide text-slate-500 font-bold">Est. time today</div><div class="text-xl font-extrabold">${esc(a.estimatedCurrentTime || '–')}</div></div>
+      </div>
+      <p class="text-sm text-slate-300 leading-relaxed whitespace-pre-line">${esc(a.gapSummary || 'No summary provided.')}</p>
+      <div>
+        <h3 class="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">Recommended pace zones</h3>
+        <div class="grid sm:grid-cols-2 gap-2">
+          ${zones.map((z) => `<div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3 flex gap-3 items-start"><span class="zone-dot mt-1.5" style="background:${z.c}"></span><div class="min-w-0"><div class="text-xs font-bold text-slate-400 uppercase">${z.k}</div><div class="text-sm font-semibold break-words">${esc(z.v)}</div></div></div>`).join('')}
+        </div>
+      </div>
+      <button class="btn btn-primary w-full" data-tab-link="plan"><i data-lucide="calendar-check" class="w-4 h-4"></i>Open Training Plan</button>
+    </div>`;
+  icons();
+}
+
+/* ---------- Training plan ---------- */
+const isRest = (w) => /^\s*rest/i.test(w.type);
+function typeClass(t) {
+  t = String(t).toLowerCase();
+  if (/race/.test(t)) return 'b-rose';
+  if (/tempo|threshold|interval|hill|speed|fartlek|vo2/.test(t)) return 'b-orange';
+  if (/long/.test(t)) return 'b-cyan';
+  if (/trail/.test(t)) return 'b-amber';
+  if (/easy|recovery|shake/.test(t)) return 'b-emerald';
+  return 'b-slate';
+}
+function weekStats(wk, wi) {
+  const items = wk.workouts.map((w, ki) => ({ w, key: wi + '-' + ki })).filter((x) => !isRest(x.w));
+  const done = items.filter((x) => state.checks[x.key]).length;
+  return { total: items.length, done };
+}
+function overallStats() {
+  let total = 0, done = 0;
+  state.plan.weeklyPlan.forEach((wk, wi) => { const s = weekStats(wk, wi); total += s.total; done += s.done; });
+  return { total, done };
+}
+function initOpenWeeks() {
+  state.open = new Set();
+  if (!state.plan) return;
+  const idx = state.plan.weeklyPlan.findIndex((wk, wi) => { const s = weekStats(wk, wi); return s.total > 0 && s.done < s.total; });
+  state.open.add(idx >= 0 ? idx : 0);
+}
+
+function renderPlan() {
+  const p = state.plan;
+  $('planEmpty').classList.toggle('hidden', !!p);
+  $('planContent').classList.toggle('hidden', !p);
+  if (!p) return;
+  if (!state.open.size) initOpenWeeks();
+
+  const t = p.target;
+  $('planTitle').textContent = `${t.raceType}${t.finishTime ? ' in ' + t.finishTime : ''} — ${p.weeklyPlan.length}-week plan`;
+  $('planSub').textContent = `${t.raceDate ? 'Race ' + fmtDate(t.raceDate + 'T00:00:00') + ' · ' : ''}${t.days} days/week · ${t.terrain}${p.source === 'demo' ? ' · generated from demo data' : ''} · created ${fmtDate(p.generatedAt)}`;
+  const o = overallStats(); const pct = o.total ? Math.round(o.done / o.total * 100) : 0;
+  $('planOverallText').textContent = `${o.done}/${o.total} workouts · ${pct}%`;
+  $('planOverallBar').style.width = pct + '%';
+
+  $('planWeeks').innerHTML = p.weeklyPlan.map((wk, wi) => {
+    const st = weekStats(wk, wi); const wp = st.total ? Math.round(st.done / st.total * 100) : 0; const open = state.open.has(wi);
+    const rows = wk.workouts.map((w, ki) => {
+      const key = wi + '-' + ki; const rest = isRest(w); const done = !rest && !!state.checks[key];
+      const meta = [w.distanceKm > 0 ? w.distanceKm + ' km' : '', w.targetPace].filter(Boolean).join(' · ');
+      return `<label class="flex gap-3 p-3 sm:p-4 items-start ${rest ? '' : 'cursor-pointer'}">
+        ${rest ? '<span class="w-[22px] shrink-0"></span>' : `<input type="checkbox" class="cb mt-0.5" data-key="${key}" ${done ? 'checked' : ''}>`}
+        <div class="min-w-0 flex-1 ${done ? 'opacity-60' : ''}">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1"><span class="badge b-slate">${esc(w.day || '–')}</span><span class="badge ${typeClass(w.type)}">${esc(w.type)}</span>${meta ? `<span class="text-xs text-slate-400">${esc(meta)}</span>` : ''}</div>
+          <div class="text-sm ${done ? 'line-through' : ''}">${esc(w.description)}</div>
+          ${w.notes ? `<div class="text-xs text-slate-500 mt-1">${esc(w.notes)}</div>` : ''}
+        </div></label>`;
+    }).join('');
+    return `<div class="card overflow-hidden">
+      <button type="button" data-toggle-week="${wi}" class="w-full flex items-center gap-3 p-3.5 sm:p-4 text-left hover:bg-slate-800/30">
+        <div class="w-10 h-10 rounded-lg ${st.total && st.done === st.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-[#FC4C02]'} flex items-center justify-center font-extrabold shrink-0">${esc(wk.week)}</div>
+        <div class="min-w-0 flex-1">
+          <div class="font-semibold truncate">${esc(wk.focus || 'Week ' + wk.week)}</div>
+          <div class="text-xs text-slate-400">${wk.totalKm} km · ${st.done}/${st.total} done</div>
+          <div class="h-1.5 mt-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:${wp}%"></div></div>
+        </div>
+        <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}"></i>
+      </button>
+      <div class="${open ? '' : 'hidden'} border-t border-slate-800 divide-y divide-slate-800/70">${rows}</div>
+    </div>`;
+  }).join('');
+  icons();
+}
+
+function planToMarkdown() {
+  const p = state.plan, t = p.target, a = p.analysis, z = a.recommendedZones;
+  const L = [];
+  L.push(`# Training Plan — ${t.raceType}${t.finishTime ? ' in ' + t.finishTime : ''}`, '');
+  L.push(`- Race date: ${t.raceDate || 'not set'}`, `- Training days/week: ${t.days}`, `- Terrain: ${t.terrain}`);
+  if (t.notes) L.push(`- Notes: ${t.notes}`);
+  L.push('', '## Fitness Gap Analysis', '', `- Current weekly volume: ${a.currentWeeklyKm === '' ? '–' : a.currentWeeklyKm} km`, `- Estimated current time: ${a.estimatedCurrentTime || '–'}`, '', a.gapSummary, '', '### Pace zones', '',
+    `- **Easy:** ${z.easy}`, `- **Tempo:** ${z.tempo}`, `- **Threshold:** ${z.threshold}`, `- **Long:** ${z.long}`, '');
+  p.weeklyPlan.forEach((wk, wi) => {
+    L.push(`## Week ${wk.week} — ${wk.focus} (${wk.totalKm} km)`, '');
+    wk.workouts.forEach((w, ki) => {
+      const done = !isRest(w) && state.checks[wi + '-' + ki];
+      const meta = [w.distanceKm > 0 ? w.distanceKm + ' km' : '', w.targetPace].filter(Boolean).join(' @ ');
+      L.push(`- [${done ? 'x' : ' '}] **${w.day}** · ${w.type}: ${w.description}${meta ? ' (' + meta + ')' : ''}${w.notes ? ' — _' + w.notes + '_' : ''}`);
+    });
+    L.push('');
+  });
+  return L.join('\n');
+}
+function planToJson() {
+  const p = state.plan;
+  return JSON.stringify({
+    generatedAt: new Date(p.generatedAt).toISOString(), target: p.target, analysis: p.analysis,
+    weeklyPlan: p.weeklyPlan.map((wk, wi) => Object.assign({}, wk, { workouts: wk.workouts.map((w, ki) => Object.assign({}, w, { completed: !!state.checks[wi + '-' + ki] })) }))
+  }, null, 2);
+}
+function download(name, text, mime) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+async function copyText(text, label) {
+  try { await navigator.clipboard.writeText(text); toast(label + ' copied to clipboard.', 'success'); }
+  catch (e) {
+    try {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
+      if (!ok) throw new Error('x'); toast(label + ' copied to clipboard.', 'success');
+    } catch (e2) { toast('Copy failed — your browser blocked clipboard access.', 'error'); }
+  }
+}
+const planFileBase = () => 'training-plan-' + String(state.plan.target.raceType).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + ymd(new Date());
+
+/* ---------- Activities ---------- */
+function renderActivities() {
+  const acts = getActs();
+  const q = state.search.trim().toLowerCase();
+  let rows = acts.filter((a) => (state.typeFilter === 'all' || a.type === state.typeFilter) &&
+    (!q || (a.name + ' ' + a.type + ' ' + fmtDate(a.date)).toLowerCase().includes(q)));
+  const { key, dir } = state.sort;
+  rows.sort((x, y) => {
+    let a = x[key], b = y[key];
+    if (key === 'date') { a = +new Date(a); b = +new Date(b); }
+    if (typeof a === 'string') return a.localeCompare(b) * dir;
+    return ((a || 0) - (b || 0)) * dir;
+  });
+  document.querySelectorAll('th[data-sort]').forEach((th) => {
+    const base = th.textContent.replace(/[ ▲▼]+$/, '');
+    th.textContent = base + (th.dataset.sort === key ? (dir > 0 ? ' ▲' : ' ▼') : '');
+  });
+  $('actCount').textContent = `${rows.length} run${rows.length === 1 ? '' : 's'}`;
+  $('actBody').innerHTML = rows.map((a) => `
+    <tr class="hover:bg-slate-800/30 cursor-pointer" data-detail="${esc(a.id)}">
+      <td class="px-3 py-2.5 whitespace-nowrap text-slate-300">${esc(fmtDate(a.date))}</td>
+      <td class="px-3 py-2.5 font-medium max-w-[240px] truncate">${esc(a.name)}</td>
+      <td class="px-3 py-2.5">${typeBadge(a.type)}</td>
+      <td class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">${a.distKm.toFixed(2)} km</td>
+      <td class="px-3 py-2.5 text-right whitespace-nowrap">${fmtPace(a.pace)} /km</td>
+      <td class="px-3 py-2.5 text-right whitespace-nowrap">${a.elev} m</td>
+      <td class="px-3 py-2.5 text-right whitespace-nowrap">${a.hr ? a.hr + ' bpm' : '–'}</td>
+      <td class="px-3 py-2 text-right sticky right-0 bg-[#111827]"><button type="button" class="btn !py-1 !px-2 !text-xs" data-share="${esc(a.id)}" title="Share / IG Card" aria-label="Share / IG Card"><i data-lucide="camera" class="w-4 h-4"></i><span class="hidden lg:inline">Share / IG Card</span></button></td>
+    </tr>`).join('');
+  const empty = $('actEmpty');
+  if (!rows.length) {
+    empty.classList.remove('hidden');
+    empty.innerHTML = acts.length ? 'No runs match your filters.' : 'No runs yet. Sync Strava from the header or turn on Demo Mode.';
+  } else empty.classList.add('hidden');
+  icons();
+}
+
+/* ============================================================
+   Settings modal
+   ============================================================ */
+function updateAuthLink() {
+  const id = $('sClientId').value.trim(); const a = $('authLink');
+  if (!id) { a.textContent = 'Enter your Client ID first'; a.href = '#'; return; }
+  const url = `https://www.strava.com/oauth/authorize?client_id=${encodeURIComponent(id)}&response_type=code&redirect_uri=http://localhost&approval_prompt=force&scope=read,activity:read_all`;
+  a.href = url; a.textContent = url;
+}
+function openSettings() {
+  const s = state.settings;
+  $('sClientId').value = s.clientId; $('sClientSecret').value = s.clientSecret; $('sRefreshToken').value = s.refreshToken;
+  $('sGeminiKey').value = s.geminiKey; $('sModel').value = s.model || 'gemini-2.5-flash';
+  updateAuthLink();
+  $('settingsModal').classList.remove('hidden'); syncScroll(); icons();
+}
+function closeSettings() { $('settingsModal').classList.add('hidden'); syncScroll(); }
+function saveSettings(e) {
+  e.preventDefault();
+  state.settings = {
+    clientId: $('sClientId').value.trim(), clientSecret: $('sClientSecret').value.trim(), refreshToken: $('sRefreshToken').value.trim(),
+    geminiKey: $('sGeminiKey').value.trim(), model: $('sModel').value.trim() || 'gemini-2.5-flash'
+  };
+  state.access = null;
+  if (save(LS.settings, state.settings)) { toast('Settings saved.', 'success'); closeSettings(); renderCoach(); }
+}
+
+/* ============================================================
+   PWA
+   ============================================================ */
+let deferredPrompt = null;
+const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+
+function makeIcon(size) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); const u = size / 100;
+    x.fillStyle = '#FC4C02'; x.fillRect(0, 0, size, size);
+    x.fillStyle = '#ffffff';
+    x.beginPath(); x.moveTo(50 * u, 24 * u); x.lineTo(70 * u, 62 * u); x.lineTo(58 * u, 62 * u); x.lineTo(50 * u, 46 * u); x.lineTo(42 * u, 62 * u); x.lineTo(30 * u, 62 * u); x.closePath(); x.fill();
+    x.globalAlpha = 0.65;
+    x.beginPath(); x.moveTo(58 * u, 62 * u); x.lineTo(64 * u, 74 * u); x.lineTo(70 * u, 62 * u); x.closePath(); x.fill();
+    return c.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
+
+function setupPWA() {
+  const i192 = makeIcon(192), i512 = makeIcon(512);
+  if (i192) {
+    const ap = document.createElement('link'); ap.rel = 'apple-touch-icon'; ap.href = i192; document.head.appendChild(ap);
+    const fav = document.createElement('link'); fav.rel = 'icon'; fav.type = 'image/png'; fav.href = i192; document.head.appendChild(fav);
+  }
+  try {
+    const base = location.href.split('#')[0].split('?')[0];
+    const manifest = {
+      name: 'Strava AI Coach', short_name: 'AI Coach', description: 'AI running coach powered by your Strava data and Gemini.',
+      start_url: base, scope: new URL('./', base).href, display: 'standalone', orientation: 'portrait',
+      background_color: '#0b0f19', theme_color: '#0b0f19',
+      icons: i192 ? [{ src: i192, sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: i512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] : []
+    };
+    const link = document.createElement('link'); link.rel = 'manifest';
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+    document.head.appendChild(link);
+  } catch (e) { /* manifest is optional */ }
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* sw.js not hosted next to index.html — app still works online */ });
+  }
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('installBtn').classList.add('btn-primary'); });
+  window.addEventListener('appinstalled', () => { deferredPrompt = null; $('installBtn').classList.add('hidden'); toast('App installed!', 'success'); });
+  if (isStandalone()) $('installBtn').classList.add('hidden');
+}
+
+async function onInstall() {
+  if (deferredPrompt) {
+    try { deferredPrompt.prompt(); await deferredPrompt.userChoice; } catch (e) {}
+    deferredPrompt = null; $('installBtn').classList.remove('btn-primary'); return;
+  }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  toast(ios ? 'On iPhone/iPad: tap Share, then "Add to Home Screen".' : 'Use your browser menu → "Install app" / "Add to Home screen". (Needs HTTPS, e.g. GitHub Pages.)', 'info', 7000);
+}
+
+/* ============================================================
+   Polyline codec + Instagram card exporter
+   ============================================================ */
+// Google Encoded Polyline decoder (zero dependency). Returns [[lat, lng], …]
+function decodePolyline(str, precision) {
+  const f = Math.pow(10, precision || 5), out = [];
+  if (!str || typeof str !== 'string') return out;
+  let i = 0, lat = 0, lng = 0;
+  try {
+    while (i < str.length) {
+      let b, shift = 0, res = 0;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20 && i < str.length);
+      lat += (res & 1) ? ~(res >> 1) : (res >> 1);
+      shift = 0; res = 0;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20 && i < str.length);
+      lng += (res & 1) ? ~(res >> 1) : (res >> 1);
+      out.push([lat / f, lng / f]);
+    }
+  } catch (e) { return []; }
+  return out.filter((p) => isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180);
+}
+
+// Encoder is only used to give Demo Mode realistic encoded polylines.
+function encodePolyline(pts) {
+  let pl = 0, pn = 0, s = '';
+  const enc = (v) => { v = v < 0 ? ~(v << 1) : (v << 1); let o = ''; while (v >= 0x20) { o += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return o + String.fromCharCode(v + 63); };
+  for (const p of pts) { const a = Math.round(p[0] * 1e5), b = Math.round(p[1] * 1e5); s += enc(a - pl) + enc(b - pn); pl = a; pn = b; }
+  return s;
+}
+
+// Wobbly loop around Kuala Lumpur (road) or Bukit Kiara (trail), sized to the run distance.
+function demoRoute(rnd, kind, km) {
+  const trail = kind === 'trail';
+  const c = trail ? [3.1505, 101.6480] : [3.1425, 101.6860];
+  const lat0 = c[0] + (rnd() - 0.5) * 0.006, lon0 = c[1] + (rnd() - 0.5) * 0.006;
+  const R = Math.max(0.3, km / (2 * Math.PI)) * 0.85;
+  const stretch = 1 + rnd() * 0.7, rot = rnd() * Math.PI;
+  const p1 = rnd() * 6.28, p2 = rnd() * 6.28, p3 = rnd() * 6.28;
+  const a1 = trail ? 0.24 : 0.13, a2 = trail ? 0.18 : 0.08, a3 = trail ? 0.09 : 0.03;
+  const N = Math.max(70, Math.round(km * 10));
+  const kLon = 111.32 * Math.cos(lat0 * Math.PI / 180);
+  const pts = [];
+  for (let i = 0; i <= N; i++) {
+    const th = (i / N) * Math.PI * 2 * 0.97;
+    const rr = R * (1 + a1 * Math.sin(2 * th + p1) + a2 * Math.sin(3 * th + p2) + a3 * Math.sin(7 * th + p3)) + (rnd() - 0.5) * R * 0.012;
+    const x = Math.cos(th) * rr * stretch, y = Math.sin(th) * rr;
+    pts.push([lat0 + (x * Math.sin(rot) + y * Math.cos(rot)) / 111.32, lon0 + (x * Math.cos(rot) - y * Math.sin(rot)) / kLon]);
+  }
+  return encodePolyline(pts);
+}
+
+// Fit lat/lng points into a w×h box, centred, keeping true aspect ratio (longitude scaled by cos(lat)).
+function projectRoute(pts, w, h, pad) {
+  if (!pts || pts.length < 2) return null;
+  let minLa = 90, maxLa = -90, minLo = 180, maxLo = -180;
+  for (const p of pts) { if (p[0] < minLa) minLa = p[0]; if (p[0] > maxLa) maxLa = p[0]; if (p[1] < minLo) minLo = p[1]; if (p[1] > maxLo) maxLo = p[1]; }
+  const k = Math.cos(((minLa + maxLa) / 2) * Math.PI / 180);
+  const rw = (maxLo - minLo) * k, rh = maxLa - minLa;
+  if (rw < 1e-7 && rh < 1e-7) return null;
+  const sc = Math.min((w - 2 * pad) / (rw || 1e-9), (h - 2 * pad) / (rh || 1e-9));
+  if (!(sc > 0) || !isFinite(sc)) return null;
+  const ox = (w - rw * sc) / 2, oy = (h - rh * sc) / 2;
+  return pts.map((p) => [ox + (p[1] - minLo) * k * sc, oy + (maxLa - p[0]) * sc]);
+}
+
+const fmtHMS = (sec) => { sec = Math.round(sec || 0); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); };
+const findAct = (id) => getActs().find((x) => String(x.id) === String(id));
+const autoRouteColor = (style) => (style === 'light' ? '#1f2937' : '#FC4C02');
+
+/* ---------- state ---------- */
+const IG_DEFAULTS = { ratio: '3:4', style: 'dark', showTitle: true, showDate: true, showRoute: true, showDist: true, showTime: true, showPace: true, showElev: true, showHr: true, showTag: true, tagline: '', thick: 10, glow: true, routeColor: '', footer: true };
+const ig = { act: null, pts: [], title: '', opts: Object.assign({}, IG_DEFAULTS, load(LS.ig, {})), photo: null, photoUrl: null, raf: 0 };
+(function sanitizeIG() {
+  const o = ig.opts;
+  if (!['3:4', '1:1'].includes(o.ratio)) o.ratio = '3:4';
+  if (!['dark', 'light', 'transparent', 'photo'].includes(o.style)) o.style = 'dark';
+  o.thick = Math.min(24, Math.max(3, +o.thick || 10));
+  o.tagline = String(o.tagline || '').slice(0, 60);
+  o.routeColor = /^#[0-9a-f]{6}$/i.test(o.routeColor) ? o.routeColor : '';
+})();
+const persistIG = () => save(LS.ig, ig.opts);
+
+/* ---------- canvas helpers ---------- */
+function ellipsize(ctx, s, maxW) {
+  if (ctx.measureText(s).width <= maxW) return s;
+  while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+  return s.trimEnd() + '…';
+}
+function wrapLines(ctx, text, maxW, maxLines) {
+  const words = String(text).trim().split(/\s+/).filter(Boolean), lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (!cur || ctx.measureText(t).width <= maxW) cur = t; else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (last.length > 1 && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.trimEnd() + '…';
+  }
+  return lines.map((l) => ellipsize(ctx, l, maxW));
+}
+
+function drawIGCard(canvas, a, pts, o, photo, title) {
+  const W = 1080, H = o.ratio === '1:1' ? 1080 : 1440, sq = H === 1080, P = 72;
+  canvas.width = W; canvas.height = H;                       // also clears the canvas (keeps PNG alpha)
+  const ctx = canvas.getContext('2d');
+  const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const light = o.style === 'light';
+  const photoOn = o.style === 'photo' && !!photo;
+  const overlay = o.style === 'transparent' || photoOn;
+  const ink = light ? '#111827' : '#ffffff';
+  const sub = light ? 'rgba(17,24,39,.62)' : 'rgba(255,255,255,.78)';
+  const accent = light ? '#c2410c' : '#FC4C02';
+
+  /* background */
+  if (light) {
+    ctx.fillStyle = '#f6f5f1'; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W, 0, 0, W, 0, W * 0.9); g.addColorStop(0, 'rgba(252,76,2,.10)'); g.addColorStop(1, 'rgba(252,76,2,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (o.style === 'dark' || (o.style === 'photo' && !photo)) {
+    ctx.fillStyle = '#0b0f19'; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W, 0, 0, W, 0, W * 1.05); g.addColorStop(0, 'rgba(252,76,2,.18)'); g.addColorStop(1, 'rgba(252,76,2,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (photoOn) {
+    const sc = Math.max(W / photo.naturalWidth, H / photo.naturalHeight);   // object-fit: cover
+    const dw = photo.naturalWidth * sc, dh = photo.naturalHeight * sc;
+    ctx.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,.40)'); g.addColorStop(0.28, 'rgba(0,0,0,.05)'); g.addColorStop(0.5, 'rgba(0,0,0,.18)'); g.addColorStop(1, 'rgba(0,0,0,.88)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }                                                          // transparent: leave alpha
+
+  const shadow = (on) => {
+    if (on && overlay) { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 2; }
+    else { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+  };
+  const ls = (px) => { if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; };
+  const put = (s, x, y, font, color, align) => {
+    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
+    shadow(true); ctx.fillText(s, x, y); shadow(false);
+  };
+
+  /* header: date + title */
+  let y = P;
+  if (o.showDate) {
+    const d = new Date(a.date);
+    const ds = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    ls(2); put(ds.toUpperCase(), P, y + 26, `700 28px ${FONT}`, accent); ls(0);
+    y += 58;
+  }
+  if (o.showTitle && String(title).trim()) {
+    const fs = sq ? 68 : 84;
+    ctx.font = `800 ${fs}px ${FONT}`;
+    const lines = wrapLines(ctx, title, W - 2 * P, 2);
+    lines.forEach((l, i) => put(l, P, y + fs * 0.88 + i * fs * 1.08, `800 ${fs}px ${FONT}`, ink));
+    y += lines.length * fs * 1.08 + 6;
+  }
+  const headerBottom = y;
+
+  /* footer: tagline + powered by */
+  const tag = o.showTag ? String(o.tagline || '').trim() : '';
+  const footBase = H - P;
+  let footerTop = H - P;
+  if (tag || o.footer) {
+    footerTop = footBase - 44;
+    let poweredW = 0;
+    if (o.footer) {
+      ctx.font = `600 24px ${FONT}`; poweredW = ctx.measureText('Powered by Strava AI Coach').width;
+      put('Powered by Strava AI Coach', W - P, footBase, `600 24px ${FONT}`, sub, 'right');
+    }
+    if (tag) {
+      ctx.font = `700 34px ${FONT}`;
+      put(ellipsize(ctx, tag, W - 2 * P - (o.footer ? poweredW + 30 : 0)), P, footBase, `700 34px ${FONT}`, ink);
+    }
+  }
+
+  /* stats */
+  const stats = [];
+  if (o.showDist) stats.push({ l: 'DISTANCE', v: a.distKm.toFixed(2), u: 'km' });
+  if (o.showTime) stats.push({ l: 'MOVING TIME', v: fmtHMS(a.movingSec), u: '' });
+  if (o.showPace && a.pace > 0) stats.push({ l: 'AVG PACE', v: fmtPace(a.pace), u: '/km' });
+  if (o.showElev) stats.push({ l: 'ELEVATION', v: String(Math.round(a.elev || 0)), u: 'm' });
+  if (o.showHr && a.hr > 0) stats.push({ l: 'AVG HR', v: String(a.hr), u: 'bpm' });
+  const n = stats.length;
+
+  const projProbe = o.showRoute ? projectRoute(pts, 400, 400, 10) : null;
+  const showMap = !!projProbe;
+  let cols, rowH, baseFs;
+  if (showMap) { cols = n <= 3 ? Math.max(n, 1) : (n === 4 ? 2 : 3); rowH = sq ? 150 : 170; baseFs = cols === 1 ? 100 : cols === 2 ? 96 : 76; }
+  else { cols = n <= 3 ? 1 : 2; rowH = sq ? 190 : 250; baseFs = cols === 1 ? 150 : 112; }
+  const rows = n ? Math.ceil(n / cols) : 0;
+  const statsH = rows * rowH;
+  const areaBottom = footerTop - ((n || showMap) ? 24 : 0);
+  const statsTop = showMap ? areaBottom - statsH : headerBottom + Math.max(0, (areaBottom - headerBottom - statsH) / 2);
+  const colW = (W - 2 * P) / cols;
+
+  stats.forEach((s, i) => {
+    const c = i % cols, r = Math.floor(i / cols), x = P + c * colW, yy = statsTop + r * rowH;
+    ls(2); put(s.l, x, yy + 26, `700 24px ${FONT}`, sub); ls(0);
+    let fs = baseFs, vw = 0, uw = 0;
+    const measure = () => { ctx.font = `800 ${fs}px ${FONT}`; vw = ctx.measureText(s.v).width; ctx.font = `600 ${Math.round(fs * 0.38)}px ${FONT}`; uw = s.u ? ctx.measureText(s.u).width + 10 : 0; return vw + uw; };
+    while (measure() > colW - 28 && fs > 30) fs -= 2;
+    const base = yy + 40 + fs * 0.82;
+    put(s.v, x, base, `800 ${fs}px ${FONT}`, ink);
+    if (s.u) put(s.u, x + vw + 10, base, `600 ${Math.round(fs * 0.38)}px ${FONT}`, sub);
+  });
+
+  /* route map */
+  if (showMap) {
+    const zx = P, zy = headerBottom + 24, zw = W - 2 * P, zh = (n ? statsTop : areaBottom) - 24 - zy;
+    if (zh > 80) {
+      const th = o.thick, dotR = th * 0.9 + 8;
+      const proj = projectRoute(pts, zw, zh, th / 2 + dotR + 10);
+      if (proj) {
+        const rc = o.routeColor || autoRouteColor(o.style);
+        const step = Math.max(1, Math.ceil(proj.length / 3000));
+        const line = proj.filter((_, i) => i % step === 0 || i === proj.length - 1);
+        ctx.save(); ctx.translate(zx, zy); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        const path = () => { ctx.beginPath(); line.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); };
+        if (overlay) { path(); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = th + 8; ctx.stroke(); }
+        if (o.glow) { ctx.save(); path(); ctx.shadowColor = rc; ctx.shadowBlur = th * 3.2; ctx.strokeStyle = rc; ctx.lineWidth = th; ctx.stroke(); ctx.restore(); }
+        path(); ctx.strokeStyle = rc; ctx.lineWidth = th; ctx.stroke();
+        const dot = (p, color) => { ctx.beginPath(); ctx.arc(p[0], p[1], dotR, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.stroke(); };
+        dot(line[0], '#22c55e'); dot(line[line.length - 1], '#ef4444');
+        ctx.restore();
+      }
+    }
+  }
+}
+
+/* ---------- IG modal logic ---------- */
+function renderIG() {
+  ig.raf = 0;
+  if (!ig.act) return;
+  const c = $('igCanvas');
+  try { drawIGCard(c, ig.act, ig.pts, ig.opts, ig.photo, ig.title); }
+  catch (e) { console.error(e); toast('Could not draw the card: ' + (e.message || e), 'error'); return; }
+  $('igMeta').textContent = `${c.width} × ${c.height}px PNG${ig.opts.style === 'transparent' ? ' · transparent background' : ''}`;
+}
+function scheduleIG() { if (!ig.raf) ig.raf = requestAnimationFrame(renderIG); }
+function renderIGNow() { if (ig.raf) { cancelAnimationFrame(ig.raf); ig.raf = 0; } renderIG(); }
+
+function syncIGUi() {
+  const o = ig.opts, a = ig.act;
+  const hasRoute = ig.pts.length > 1, hasHr = !!(a && a.hr > 0), hasPace = !!(a && a.pace > 0);
+  document.querySelectorAll('#igModal [data-ig]').forEach((el) => {
+    const k = el.dataset.ig;
+    if (el.type === 'checkbox') el.checked = !!o[k];
+    else if (el.type === 'color') el.value = o[k] || autoRouteColor(o.style);
+    else if (document.activeElement !== el) el.value = o[k];
+  });
+  document.querySelectorAll('#igModal [data-ig-key]').forEach((b) => b.classList.toggle('active', String(o[b.dataset.igKey]) === b.dataset.igVal));
+  $('igPhotoBox').classList.toggle('hidden', o.style !== 'photo');
+  $('igPhotoHint').textContent = ig.photo ? 'Photo loaded (cover-fit with dark scrim).' : 'Choose a photo of your run.';
+  $('igPhotoClear').classList.toggle('hidden', !ig.photo);
+  $('igThickVal').textContent = o.thick + ' px';
+  const dis = (id, ok) => { const el = $(id); el.disabled = !ok; el.closest('label').classList.toggle('opacity-40', !ok); };
+  dis('igRoute', hasRoute); dis('igHr', hasHr); dis('igPace', hasPace);
+  $('igNoRoute').classList.toggle('hidden', hasRoute);
+  $('igRouteOpts').classList.toggle('opacity-40', !hasRoute || !o.showRoute);
+}
+
+function openIG(id) {
+  const a = findAct(id); if (!a) { toast('Could not find that run.', 'error'); return; }
+  ig.act = a;
+  const pts = a.poly ? decodePolyline(a.poly) : [];
+  ig.pts = pts.length > 1 ? pts : [];
+  ig.title = a.name || 'Run';
+  $('igTitle').value = ig.title;
+  syncIGUi();
+  $('igModal').classList.remove('hidden'); syncScroll(); icons();
+  $('igModal').querySelector('.overflow-y-auto').scrollTop = 0;
+  renderIGNow();
+}
+function clearPhoto() { if (ig.photoUrl) URL.revokeObjectURL(ig.photoUrl); ig.photo = null; ig.photoUrl = null; }
+function closeIG() {
+  $('igModal').classList.add('hidden'); syncScroll();
+  if (ig.raf) { cancelAnimationFrame(ig.raf); ig.raf = 0; }
+  clearPhoto(); ig.act = null;
+}
+
+function igFilename() { const a = ig.act; return `run-${ymd(new Date(a.date))}-${+r1(a.distKm)}km.png`; }
+function igBlob() {
+  return new Promise((resolve, reject) => {
+    renderIGNow();
+    try { $('igCanvas').toBlob((b) => (b ? resolve(b) : reject(new Error('Your browser could not export the image.'))), 'image/png'); }
+    catch (e) { reject(e); }
+  });
+}
+async function igDownload() {
+  if (!ig.act) return;
+  try {
+    const blob = await igBlob(), url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = igFilename(); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('PNG saved: ' + igFilename(), 'success');
+  } catch (e) { toast('Export failed: ' + (e.message || e), 'error'); }
+}
+async function igShare() {
+  if (!ig.act) return;
+  try {
+    const blob = await igBlob();
+    const file = new File([blob], igFilename(), { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: ig.title || 'My run' });
+    } else {
+      toast('File sharing isn’t supported in this browser — downloading the PNG instead.', 'info');
+      await igDownload();
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;               // user closed the share sheet
+    toast('Share failed (' + (e.message || e) + '). Try Download PNG.', 'error');
+  }
+}
+
+function igSetKey(k, v) {
+  ig.opts[k] = v;
+  if (k === 'style') ig.opts.routeColor = '';
+  persistIG(); syncIGUi(); scheduleIG();
+}
+function onIGInput(e) {
+  const t = e.target;
+  if (t.id === 'igTitle') { ig.title = t.value; scheduleIG(); return; }
+  const k = t.dataset && t.dataset.ig; if (!k) return;
+  ig.opts[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value;
+  persistIG();
+  if (t.type !== 'text') syncIGUi();
+  scheduleIG();
+}
+function onIGPhoto(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (!/^image\//.test(f.type)) { toast('Please choose an image file.', 'error'); e.target.value = ''; return; }
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { clearPhoto(); ig.photo = img; ig.photoUrl = url; ig.opts.style = 'photo'; ig.opts.routeColor = ''; persistIG(); syncIGUi(); scheduleIG(); };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Could not read that image.', 'error'); };
+  img.src = url; e.target.value = '';
+}
+function bindIG() {
+  const m = $('igModal');
+  m.addEventListener('input', onIGInput);
+  $('igPhoto').addEventListener('change', onIGPhoto);
+  $('igPhotoClear').addEventListener('click', () => { clearPhoto(); syncIGUi(); scheduleIG(); });
+  $('igDownloadBtn').addEventListener('click', igDownload);
+  $('igShareBtn').addEventListener('click', igShare);
+}
+
+/* ---------- activity detail modal ---------- */
+function openDetail(id) {
+  const a = findAct(id); if (!a) return;
+  const pts = a.poly ? decodePolyline(a.poly) : [];
+  let map = '<div class="text-xs text-slate-500 bg-[#0b1220] border border-slate-800 rounded-xl p-4 text-center">No GPS route saved for this run.</div>';
+  const proj = projectRoute(pts, 320, 170, 16);
+  if (proj) {
+    const step = Math.max(1, Math.ceil(proj.length / 400));
+    const line = proj.filter((_, i) => i % step === 0 || i === proj.length - 1);
+    const d = line.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+    const s = line[0], f = line[line.length - 1];
+    map = `<svg viewBox="0 0 320 170" class="w-full h-40 bg-[#0b1220] border border-slate-800 rounded-xl" role="img" aria-label="Route map"><path d="${d}" fill="none" stroke="#FC4C02" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${s[0].toFixed(1)}" cy="${s[1].toFixed(1)}" r="5" fill="#22c55e" stroke="#fff" stroke-width="1.5"/><circle cx="${f[0].toFixed(1)}" cy="${f[1].toFixed(1)}" r="5" fill="#ef4444" stroke="#fff" stroke-width="1.5"/></svg>`;
+  }
+  const tile = (l, v, u) => `<div class="bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2"><div class="text-[10px] uppercase tracking-wide text-slate-500 font-bold">${l}</div><div class="text-base font-extrabold">${esc(v)}<span class="text-xs text-slate-400 font-medium"> ${u}</span></div></div>`;
+  $('actDetailBody').innerHTML = `
+    <div><div class="text-lg font-extrabold leading-tight break-words">${esc(a.name)}</div>
+      <div class="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">${esc(fmtDateTime(a.date))} ${typeBadge(a.type)}</div></div>
+    ${map}
+    <div class="grid grid-cols-2 gap-2">
+      ${tile('Distance', a.distKm.toFixed(2), 'km')}${tile('Moving time', fmtHMS(a.movingSec), '')}
+      ${tile('Avg pace', fmtPace(a.pace), '/km')}${tile('Elevation', Math.round(a.elev || 0), 'm')}
+      ${tile('Avg heart rate', a.hr ? a.hr : '–', a.hr ? 'bpm' : '')}${tile('Type', a.type === 'TrailRun' ? 'Trail Run' : 'Run', '')}
+    </div>
+    <button class="btn btn-primary w-full !py-3" data-share="${esc(a.id)}"><i data-lucide="camera" class="w-4 h-4"></i>Share / IG Card</button>`;
+  $('actModal').classList.remove('hidden'); syncScroll(); icons();
+}
+function closeDetail() { $('actModal').classList.add('hidden'); syncScroll(); }
+
+function syncScroll() {
+  const any = ['settingsModal', 'actModal', 'igModal'].some((id) => !$(id).classList.contains('hidden'));
+  document.body.style.overflow = any ? 'hidden' : '';
+}
+
+/* ============================================================
+   Events
+   ============================================================ */
+function confirmAction(msg) { return window.confirm(msg); }
+
+function handleAction(action) {
+  switch (action) {
+    case 'demo-on': setDemo(true); break;
+    case 'open-settings': openSettings(); break;
+    case 'export-md': if (state.plan) { download(planFileBase() + '.md', planToMarkdown(), 'text/markdown'); toast('Markdown downloaded.', 'success'); } break;
+    case 'export-json': if (state.plan) { download(planFileBase() + '.json', planToJson(), 'application/json'); toast('JSON downloaded.', 'success'); } break;
+    case 'copy-md': if (state.plan) copyText(planToMarkdown(), 'Markdown'); break;
+    case 'copy-json': if (state.plan) copyText(planToJson(), 'JSON'); break;
+    case 'expand-all': if (state.plan) { state.open = new Set(state.plan.weeklyPlan.map((_, i) => i)); renderPlan(); } break;
+    case 'collapse-all': state.open = new Set(); renderPlan(); break;
+    case 'reset-checks':
+      if (confirmAction('Uncheck every workout in the plan?')) { state.checks = {}; save(LS.checks, state.checks); renderPlan(); }
+      break;
+    case 'delete-plan':
+      if (confirmAction('Delete the current training plan and its progress?')) {
+        state.plan = null; state.checks = {}; state.open = new Set(); remove(LS.plan); remove(LS.checks); renderPlan(); renderCoach(); toast('Plan deleted.', 'info');
+      }
+      break;
+    case 'clear-activities':
+      if (confirmAction('Remove all synced Strava runs from this browser?')) {
+        state.acts = []; state.synced = null; remove(LS.acts); remove(LS.synced); renderAll(); toast('Synced runs cleared.', 'info');
+      }
+      break;
+    case 'reset-all':
+      if (confirmAction('Reset EVERYTHING (settings, runs, plan, progress)? This cannot be undone.')) {
+        Object.values(LS).forEach(remove); location.reload();
+      }
+      break;
+  }
+}
+
+function bindEvents() {
+  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab-btn'); if (b) setTab(b.dataset.tab); });
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('[data-tab-link]'); if (link) { setTab(link.dataset.tabLink); return; }
+    const act = e.target.closest('[data-action]'); if (act) { handleAction(act.dataset.action); return; }
+    const share = e.target.closest('[data-share]'); if (share) { openIG(share.dataset.share); return; }
+    const seg = e.target.closest('[data-ig-key]'); if (seg) { igSetKey(seg.dataset.igKey, seg.dataset.igVal); return; }
+    if (e.target.closest('[data-close-ig]')) { closeIG(); return; }
+    if (e.target.closest('[data-close-act]')) { closeDetail(); return; }
+    if (e.target.closest('[data-close-modal]')) { closeSettings(); return; }
+    const row = e.target.closest('[data-detail]'); if (row) openDetail(row.dataset.detail);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('igModal').classList.contains('hidden')) closeIG();
+    else if (!$('actModal').classList.contains('hidden')) closeDetail();
+    else if (!$('settingsModal').classList.contains('hidden')) closeSettings();
+  });
+  bindIG();
+
+  $('demoBtn').addEventListener('click', () => setDemo(!state.demo));
+  $('exitDemoBtn').addEventListener('click', () => setDemo(false));
+  $('syncBtn').addEventListener('click', syncStrava);
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('installBtn').addEventListener('click', onInstall);
+
+  $('settingsForm').addEventListener('submit', saveSettings);
+  $('sClientId').addEventListener('input', updateAuthLink);
+  $('exchangeBtn').addEventListener('click', exchangeCode);
+  $('showSecrets').addEventListener('change', (e) => document.querySelectorAll('.secret').forEach((i) => { i.type = e.target.checked ? 'text' : 'password'; }));
+
+  $('targetForm').addEventListener('submit', (e) => { e.preventDefault(); generatePlan(); });
+  $('targetForm').addEventListener('change', readTargetForm);
+  $('targetForm').addEventListener('input', () => { clearTimeout(bindEvents.t); bindEvents.t = setTimeout(readTargetForm, 300); });
+
+  $('planWeeks').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-toggle-week]'); if (!b) return;
+    const i = parseInt(b.dataset.toggleWeek, 10);
+    if (state.open.has(i)) state.open.delete(i); else state.open.add(i);
+    renderPlan();
+  });
+  $('planWeeks').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[data-key]'); if (!cb) return;
+    if (cb.checked) state.checks[cb.dataset.key] = true; else delete state.checks[cb.dataset.key];
+    save(LS.checks, state.checks); renderPlan();
+  });
+
+  $('actSearch').addEventListener('input', (e) => { state.search = e.target.value; renderActivities(); });
+  $('actType').addEventListener('change', (e) => { state.typeFilter = e.target.value; renderActivities(); });
+  document.querySelector('thead').addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-sort]'); if (!th) return;
+    const k = th.dataset.sort;
+    state.sort = state.sort.key === k ? { key: k, dir: -state.sort.dir } : { key: k, dir: (k === 'name' || k === 'type') ? 1 : -1 };
+    renderActivities();
+  });
+}
+
+/* ============================================================
+   Init
+   ============================================================ */
+function init() {
+  try {
+    fillTargetForm(); bindEvents(); setupPWA();
+    if (state.plan) initOpenWeeks();
+    renderAll(); setTab(state.tab);
+  } catch (e) {
+    console.error(e);
+    toast('Something went wrong while starting the app: ' + (e.message || e), 'error', 10000);
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+window.addEventListener('load', icons);
+window.addEventListener('unhandledrejection', (e) => console.warn('Unhandled promise rejection:', e.reason));
+})();
+</script>
+</body>
+</html>
